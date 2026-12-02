@@ -1,26 +1,33 @@
-import { createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
-import { promisify } from 'node:util';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { getAuth } from 'firebase-admin/auth';
+import { check } from './db.js';
 import { ApiError } from './errors.js';
 
-const scryptAsync = promisify(scrypt);
 const SESSION_SECONDS = 24 * 60 * 60;
 
-async function hashPassword(password) {
-  const salt = randomBytes(16);
-  const key = await scryptAsync(password, salt, 64);
-  return ['scrypt', salt.toString('hex'), key.toString('hex')].join('$');
+// Firebase Authentication over REST: the admin library cannot verify a password.
+async function identity(method, apiKey, input) {
+  const emulator = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  const host = emulator ? `http://${emulator}/identitytoolkit.googleapis.com` : 'https://identitytoolkit.googleapis.com';
+  const res = await fetch(`${host}/v1/accounts:${method}?key=${apiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = await res.json();
+  if (res.ok) return data;
+  // "CODE" or "CODE : details"
+  const code = String(data.error?.message).split(' ')[0];
+  if (code === 'TOO_MANY_ATTEMPTS_TRY_LATER' || code === 'RESET_PASSWORD_EXCEED_LIMIT') throw new ApiError(429, 'Too many attempts. Please try again later.');
+  throw Object.assign(new Error(`Firebase Authentication: ${code}`), { code });
 }
 
-async function verifyPassword(password, stored) {
-  const [, salt, key] = stored.split('$');
-  const expected = Buffer.from(key, 'hex');
-  const actual = await scryptAsync(password, Buffer.from(salt, 'hex'), expected.length);
-  return timingSafeEqual(actual, expected);
-}
+const WRONG_LOGIN = ['INVALID_LOGIN_CREDENTIALS', 'EMAIL_NOT_FOUND', 'INVALID_PASSWORD', 'INVALID_EMAIL', 'USER_DISABLED'];
 
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
-export function authService(db, secret) {
+export function authService(db, secret, apiKey) {
   const users = db.collection('users');
   // Logged-out sessions until they expire. In memory: the ERD has no session entity.
   const revoked = new Map();
@@ -57,13 +64,19 @@ export function authService(db, secret) {
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fields.email = 'Enter a valid email address.';
       if (password.length < 8 || password.length > 128) fields.password = 'Password must be 8 to 128 characters.';
       if (Object.keys(fields).length) throw new ApiError(400, 'Please correct the highlighted fields.', fields);
-      const user = { user_id: randomUUID(), name, email, password_hash: await hashPassword(password), created_at: new Date() };
+      const user = { user_id: randomUUID(), name, email, created_at: new Date() };
       try {
-        await users.insertOne(user);
+        await getAuth().createUser({ uid: user.user_id, email, password, displayName: name });
       } catch (e) {
-        if (e.code !== 11000) throw e;
+        if (e.code !== 'auth/email-already-exists') throw e;
         const message = 'This email address is already registered.';
         throw new ApiError(409, message, { email: message });
+      }
+      try {
+        await users.doc(user.user_id).create(check('users', user));
+      } catch (e) {
+        await getAuth().deleteUser(user.user_id).catch(() => {});
+        throw e;
       }
       return { token: issue(user.user_id), user: { user_id: user.user_id, name, email } };
     },
@@ -72,9 +85,29 @@ export function authService(db, secret) {
     async login(input) {
       const email = text(input.email).toLowerCase();
       const password = typeof input.password === 'string' ? input.password : '';
-      const user = email && password.length <= 128 ? await users.findOne({ email }) : null;
-      if (!user || !(await verifyPassword(password, user.password_hash))) throw new ApiError(401, 'Incorrect email or password.');
+      const wrong = new ApiError(401, 'Incorrect email or password.');
+      if (!email || !password || password.length > 128) throw wrong;
+      let account;
+      try {
+        account = await identity('signInWithPassword', apiKey, { email, password, returnSecureToken: true });
+      } catch (e) {
+        throw WRONG_LOGIN.includes(e.code) ? wrong : e;
+      }
+      const user = (await users.doc(account.localId).get()).data();
+      if (!user) throw wrong;
       return { token: issue(user.user_id), user: { user_id: user.user_id, name: user.name, email: user.email } };
+    },
+
+    // UC-02, 2a. The answer is the same whether or not the email is registered.
+    async resetPassword(input) {
+      const email = text(input.email).toLowerCase();
+      if (!email) throw new ApiError(400, 'Enter your email address.');
+      try {
+        await identity('sendOobCode', apiKey, { requestType: 'PASSWORD_RESET', email });
+      } catch (e) {
+        if (e.code === 'INVALID_EMAIL') throw new ApiError(400, 'Enter a valid email address.');
+        if (e.code !== 'EMAIL_NOT_FOUND') throw e;
+      }
     },
 
     logout(session) {

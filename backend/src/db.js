@@ -1,11 +1,13 @@
-import { MongoClient } from 'mongodb';
+import { applicationDefault, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 
 // The eight entities of Table 3.17, with the fields of the ERD (Figure 4.12).
-const s = { bsonType: 'string' };
-const n = { bsonType: 'number' };
-const d = { bsonType: 'date' };
-const b = { bsonType: 'bool' };
-const list = { bsonType: 'array', items: s };
+// Firestore has no schema of its own, so every write goes through check().
+const s = (v) => typeof v === 'string';
+const n = (v) => typeof v === 'number' && Number.isFinite(v);
+const d = (v) => v instanceof Date;
+const b = (v) => typeof v === 'boolean';
+const list = (v) => Array.isArray(v) && v.every(s);
 const entities = {
   users: { user_id: s, name: s, email: s, password_hash: s, created_at: d },
   health_profiles: { profile_id: s, user_id: s, age: n, gender: s, height_cm: n, weight_kg: n, health_conditions: list, dietary_preferences: s, goal: s },
@@ -16,22 +18,22 @@ const entities = {
   recommendations: { rec_id: s, user_id: s, message: s, category: s, created_at: d },
   alerts: { alert_id: s, user_id: s, alert_type: s, message: s, severity: s, is_read: b, created_at: d },
 };
+// Firebase Authentication holds the password, so password_hash stays empty.
 // An image has no label until recognition has run; a meal entry may have no image.
-const optional = { food_images: ['predicted_label', 'confidence'], meal_entries: ['image_id'] };
+const optional = { users: ['password_hash'], food_images: ['predicted_label', 'confidence'], meal_entries: ['image_id'] };
 
-export async function connect(uri, dbName) {
-  const client = await new MongoClient(uri, { serverSelectionTimeoutMS: 5000 }).connect();
-  const db = client.db(dbName);
-  const existing = new Set((await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name));
-  for (const [name, properties] of Object.entries(entities)) {
-    const required = Object.keys(properties).filter((f) => !optional[name]?.includes(f));
-    const validator = { $jsonSchema: { bsonType: 'object', required, properties } };
-    if (existing.has(name)) await db.command({ collMod: name, validator });
-    else await db.createCollection(name, { validator });
-    await db.collection(name).createIndex({ [Object.keys(properties)[0]]: 1 }, { unique: true });
+export function check(entity, data) {
+  const fields = entities[entity];
+  for (const f of Object.keys(data)) if (!fields[f]) throw new Error(`${entity}: unknown field ${f}`);
+  for (const [f, valid] of Object.entries(fields)) {
+    if (data[f] === undefined && optional[entity]?.includes(f)) continue;
+    if (!valid(data[f])) throw new Error(`${entity}: invalid ${f}`);
   }
-  await db.collection('users').createIndex({ email: 1 }, { unique: true });
-  await db.collection('health_profiles').createIndex({ user_id: 1 }, { unique: true });
-  await db.collection('meal_logs').createIndex({ user_id: 1, log_date: 1 }, { unique: true });
-  return { client, db };
+  return data;
+}
+
+// The key file is named by GOOGLE_APPLICATION_CREDENTIALS. The local emulator needs none.
+export function connect(projectId) {
+  const credential = process.env.FIRESTORE_EMULATOR_HOST ? undefined : applicationDefault();
+  return getFirestore(initializeApp({ projectId, ...(credential && { credential }) }));
 }

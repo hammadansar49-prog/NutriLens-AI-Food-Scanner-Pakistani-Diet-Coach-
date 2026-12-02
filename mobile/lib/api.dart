@@ -70,6 +70,8 @@ class Api {
     _token = r!['token'] as String;
   }
 
+  Future<void> resetPassword(String email) async => _json('POST', '/api/auth/reset-password', {'email': email});
+
   Future<void> logout() async {
     try {
       await _json('POST', '/api/auth/logout');

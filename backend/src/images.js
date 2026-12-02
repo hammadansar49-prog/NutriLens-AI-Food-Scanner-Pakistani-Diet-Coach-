@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { check } from './db.js';
 import { ApiError } from './errors.js';
 
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -25,7 +26,7 @@ export function imageService(db, dir) {
       await mkdir(dir, { recursive: true });
       await writeFile(target, data, { flag: 'wx' });
       try {
-        await images.insertOne({ image_id, user_id: userId, file_path, captured_at: new Date() });
+        await images.doc(image_id).create(check('food_images', { image_id, user_id: userId, file_path, captured_at: new Date() }));
       } catch (e) {
         await unlink(target).catch(() => {});
         throw e;

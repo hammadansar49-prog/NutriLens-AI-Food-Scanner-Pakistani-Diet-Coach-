@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { check } from './db.js';
 import { ApiError } from './errors.js';
 
 // Choices shown in the Health Profile screen (Figure 4.2) and Section 1.8.
@@ -33,21 +34,24 @@ function validate(input) {
 
 export function profileService(db) {
   const profiles = db.collection('health_profiles');
-  const view = ({ _id, ...p }) => ({ ...p, daily_calorie_target: dailyCalorieTarget(p) });
+  const view = (p) => ({ ...p, daily_calorie_target: dailyCalorieTarget(p) });
   return {
     async get(userId) {
-      const p = await profiles.findOne({ user_id: userId });
+      const p = (await profiles.doc(userId).get()).data();
       if (!p) throw new ApiError(404, 'Health profile not set up yet.');
       return view(p);
     },
 
     // UC-03
     async save(userId, input) {
-      const p = await profiles.findOneAndUpdate(
-        { user_id: userId },
-        { $set: validate(input), $setOnInsert: { profile_id: randomUUID() } },
-        { upsert: true, returnDocument: 'after' },
-      );
+      const data = validate(input);
+      const ref = profiles.doc(userId);
+      const p = await db.runTransaction(async (t) => {
+        const old = (await t.get(ref)).data();
+        const next = check('health_profiles', { profile_id: old?.profile_id ?? randomUUID(), user_id: userId, ...data });
+        t.set(ref, next);
+        return next;
+      });
       return view(p);
     },
   };

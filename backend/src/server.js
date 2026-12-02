@@ -7,9 +7,9 @@ import { ApiError } from './errors.js';
 import { imageService, MAX_IMAGE_BYTES } from './images.js';
 import { profileService } from './profile.js';
 
-const { MONGODB_URI, DB_NAME = 'nutrilens', TOKEN_SECRET, TLS_KEY, TLS_CERT, HOST = '127.0.0.1', PORT = '3000', UPLOAD_DIR = 'uploads' } = process.env;
-if (!MONGODB_URI || !TOKEN_SECRET || TOKEN_SECRET.length < 32) {
-  console.error('Set MONGODB_URI and TOKEN_SECRET (32+ characters) in .env');
+const { FIREBASE_PROJECT_ID, FIREBASE_WEB_API_KEY, TOKEN_SECRET, TLS_KEY, TLS_CERT, HOST = '127.0.0.1', PORT = '3000', UPLOAD_DIR = 'uploads' } = process.env;
+if (!FIREBASE_PROJECT_ID || !FIREBASE_WEB_API_KEY || !TOKEN_SECRET || TOKEN_SECRET.length < 32) {
+  console.error('Set FIREBASE_PROJECT_ID, FIREBASE_WEB_API_KEY and TOKEN_SECRET (32+ characters) in .env');
   process.exit(1);
 }
 if (!TLS_KEY !== !TLS_CERT) {
@@ -17,14 +17,15 @@ if (!TLS_KEY !== !TLS_CERT) {
   process.exit(1);
 }
 
-const { client, db } = await connect(MONGODB_URI, DB_NAME);
-const auth = authService(db, TOKEN_SECRET);
+const db = connect(FIREBASE_PROJECT_ID);
+const auth = authService(db, TOKEN_SECRET, FIREBASE_WEB_API_KEY);
 const profiles = profileService(db);
 const images = imageService(db, UPLOAD_DIR);
 
 const routes = {
   'POST /api/auth/register': { run: async (r) => [201, await auth.register(await body(r))] },
   'POST /api/auth/login': { run: async (r) => [200, await auth.login(await body(r))] },
+  'POST /api/auth/reset-password': { run: async (r) => (await auth.resetPassword(await body(r)), [204]) },
   'POST /api/auth/logout': { secure: true, run: async (_, s) => (auth.logout(s), [204]) },
   'GET /api/profile': { secure: true, run: async (_, s) => [200, await profiles.get(s.sub)] },
   'PUT /api/profile': { secure: true, run: async (r, s) => [200, await profiles.save(s.sub, await body(r))] },
@@ -72,4 +73,4 @@ async function handle(req, res) {
 
 const server = TLS_KEY ? https.createServer({ key: readFileSync(TLS_KEY), cert: readFileSync(TLS_CERT) }, handle) : http.createServer(handle);
 server.listen(Number(PORT), HOST, () => console.log(`NutriLens API on ${TLS_KEY ? 'https' : 'http'}://${HOST}:${PORT}`));
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => client.close().then(() => process.exit(0))));
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => db.terminate().then(() => process.exit(0))));

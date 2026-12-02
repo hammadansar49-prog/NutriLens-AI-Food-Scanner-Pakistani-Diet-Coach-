@@ -50,6 +50,21 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _resetPassword() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.api.resetPassword(_email.text);
+      if (mounted) showMessage(context, 'If this email is registered, a password reset link has been sent to it.');
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -99,7 +114,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Spacer(),
                   Wrap(alignment: WrapAlignment.spaceBetween, children: [
                     TextButton(
-                      onPressed: () => showMessage(context, 'Password reset is not available yet.'),
+                      onPressed: _busy ? null : _resetPassword,
                       child: Text('Forgot password?', style: body(15, weight: 600).copyWith(decoration: TextDecoration.underline)),
                     ),
                     TextButton(
