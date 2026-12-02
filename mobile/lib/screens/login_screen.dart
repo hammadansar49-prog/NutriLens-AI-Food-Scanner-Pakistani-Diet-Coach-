@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../ui.dart';
 import 'profile_screen.dart';
-import 'scan_screen.dart';
 import 'sign_up_screen.dart';
 
 /// UC-02 (Figure 4.2a, Version 2 design).
@@ -38,11 +37,9 @@ class _LoginScreenState extends State<LoginScreen> {
       await widget.api.login(_email.text, _password.text);
       final profile = await widget.api.profile();
       if (!mounted) return;
-      // The home dashboard is not part of the 40% stage, so login opens the
-      // profile when it is missing and the scan screen otherwise.
-      await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-        builder: (_) => profile == null ? ProfileScreen(api: widget.api) : ScanScreen(api: widget.api),
-      ));
+      if (profile != null) return showHome(context, widget.api);
+      await Navigator.of(context)
+          .pushReplacement(MaterialPageRoute<void>(builder: (_) => ProfileScreen(api: widget.api)));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {

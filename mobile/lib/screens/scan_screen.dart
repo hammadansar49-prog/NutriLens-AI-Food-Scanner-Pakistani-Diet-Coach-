@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../ui.dart';
 import 'confirm_photo_screen.dart';
-import 'profile_screen.dart';
 
 /// UC-04, steps 1-3 and 3a (Figure 4.3b, Version 2 design).
 class ScanScreen extends StatefulWidget {
@@ -159,8 +158,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver, Si
               const SizedBox(width: 12),
               IconButton(
                 tooltip: 'Close',
-                onPressed: () => Navigator.of(context)
-                    .pushReplacement(MaterialPageRoute<void>(builder: (_) => ProfileScreen(api: widget.api))),
+                onPressed: () => showHome(context, widget.api),
                 icon: const Icon(Icons.close, color: Colors.white),
               ),
               Expanded(child: Text('Scan Food', textAlign: TextAlign.center, style: display(21))),

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../ui.dart';
-import 'scan_screen.dart';
+import '../wheel_picker.dart';
 
 /// UC-03 and the log-out part of FR-02 (Figure 4.2b, Version 2 design).
 class ProfileScreen extends StatefulWidget {
@@ -16,8 +16,8 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final _age = TextEditingController();
-  final _height = TextEditingController();
-  final _weight = TextEditingController();
+  num? _heightCm, _weightKg;
+  bool _feet = false;
   String _gender = 'Male';
   final _conditions = <String>{};
   String _preference = 'Non-vegetarian';
@@ -36,8 +36,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void dispose() {
     _age.dispose();
-    _height.dispose();
-    _weight.dispose();
     super.dispose();
   }
 
@@ -52,8 +50,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (p != null) {
         _hasProfile = true;
         _age.text = '${p.age}';
-        _height.text = '${p.heightCm}';
-        _weight.text = '${p.weightKg}';
+        _heightCm = p.heightCm;
+        _weightKg = p.weightKg;
         _gender = p.gender;
         _conditions
           ..clear()
@@ -79,8 +77,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final saved = await widget.api.saveProfile(HealthProfile(
         age: num.tryParse(_age.text.trim()),
         gender: _gender,
-        heightCm: num.tryParse(_height.text.trim()),
-        weightKg: num.tryParse(_weight.text.trim()),
+        heightCm: _heightCm,
+        weightKg: _weightKg,
         healthConditions: _conditions.toList(),
         dietaryPreferences: _preference,
         goal: _goal,
@@ -88,7 +86,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       _hasProfile = true;
       showMessage(context, 'Profile saved. Daily calorie target: ${saved.dailyCalorieTarget} kcal.');
-      _toScan();
+      _toHome();
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.status == 401) return showLogin(context, widget.api);
@@ -113,8 +111,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  void _toScan() => Navigator.of(context)
-      .pushReplacement(MaterialPageRoute<void>(builder: (_) => ScanScreen(api: widget.api)));
+  void _toHome() => showHome(context, widget.api);
 
   Widget _number(String id, String label, TextEditingController c) => LabeledField(
         label: label,
@@ -126,6 +123,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
           decoration: fieldDecoration(_fields[id]),
         ),
       );
+
+  Widget _pick(String id, String? text, VoidCallback tap) => Semantics(
+        button: true,
+        child: InkWell(
+          key: Key(id),
+          onTap: tap,
+          child: InputDecorator(
+            decoration: fieldDecoration(_fields[id]),
+            child: Text(text ?? 'Select',
+                style: body(18, color: text == null ? const Color(0xFF6B786F) : ink, weight: 500)),
+          ),
+        ),
+      );
+
+  Widget _weightField() => LabeledField(
+        label: 'Weight (kg)',
+        child: _pick('weight_kg', _weightKg == null ? null : '$_weightKg', () async {
+          final v = await showWheelPicker(context,
+              title: 'Weight (kg)', min: 25, max: 300, step: .5, initial: _weightKg ?? 65, text: (v) => '$v kg');
+          if (v != null && mounted) setState(() => _weightKg = v);
+        }),
+      );
+
+  static String _feetText(num inches) => '${inches ~/ 12} ft ${(inches % 12).round()} in';
+
+  /// The height is stored in centimetres whichever unit is shown.
+  Widget _heightField() {
+    final cm = _heightCm;
+    final text = cm == null
+        ? null
+        : _feet
+            ? _feetText((cm / 2.54).round())
+            : '${cm.round()}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text('Height', style: body(14, color: muted, weight: 600)),
+        const SizedBox(width: 6),
+        for (final (feet, name) in const [(false, 'cm'), (true, 'ft/in')])
+          Semantics(
+            button: true,
+            selected: _feet == feet,
+            child: InkWell(
+              key: Key('unit-$name'),
+              onTap: () => setState(() => _feet = feet),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                child: Text(name,
+                    style: body(14, color: _feet == feet ? chilliText : muted, weight: 700).copyWith(
+                        decoration: _feet == feet ? TextDecoration.underline : null, decorationColor: chilliText)),
+              ),
+            ),
+          ),
+      ]),
+      _pick('height_cm', text, () async {
+        final feet = _feet;
+        final v = await showWheelPicker(context,
+            title: feet ? 'Height (ft/in)' : 'Height (cm)',
+            min: feet ? 40 : 100,
+            max: feet ? 98 : 250,
+            step: 1,
+            initial: feet ? (cm ?? 165) / 2.54 : cm ?? 165,
+            text: feet ? _feetText : (v) => '$v cm');
+        if (v != null && mounted) setState(() => _heightCm = feet ? (v * 25.4).round() / 10 : v);
+      }),
+    ]);
+  }
 
   Widget _select(String id, String label, String value, List<String> options, ValueChanged<String> set) => LabeledField(
         label: label,
@@ -159,7 +222,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _form() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final pair in [
           [_number('age', 'Age (years)', _age), _select('gender', 'Gender', _gender, const ['Male', 'Female'], (v) => _gender = v)],
-          [_number('height_cm', 'Height (cm)', _height), _number('weight_kg', 'Weight (kg)', _weight)],
+          [_heightField(), _weightField()],
         ])
           Padding(
             padding: const EdgeInsets.only(bottom: 22),
@@ -216,7 +279,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 SizedBox(
                   width: 62,
                   child: _hasProfile
-                      ? IconButton(tooltip: 'Back', onPressed: _toScan, icon: const Icon(Icons.arrow_back, color: Colors.white))
+                      ? IconButton(tooltip: 'Back', onPressed: _toHome, icon: const Icon(Icons.arrow_back, color: Colors.white))
                       : null,
                 ),
                 Text('Health Profile', style: display(25)),

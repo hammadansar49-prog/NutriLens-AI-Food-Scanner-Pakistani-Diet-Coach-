@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 
 // Version 2 design tokens.
@@ -43,6 +44,10 @@ TextStyle body(double size, {Color color = ink, int weight = 400}) => TextStyle(
 /// Ends the session and shows the login screen.
 void showLogin(BuildContext context, Api api) => Navigator.of(context)
     .pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => LoginScreen(api: api)), (_) => false);
+
+/// Shows the home dashboard as the only screen.
+void showHome(BuildContext context, Api api) => Navigator.of(context)
+    .pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => HomeScreen(api: api)), (_) => false);
 
 void showMessage(BuildContext context, String text) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
