@@ -1,0 +1,257 @@
+{
+ "v": 3,
+ "attachments": {},
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-02T13:13:33.604Z"
+ },
+ "title": "NutriLens App Design",
+ "launch": {
+  "view": "canvas",
+  "page": "v2"
+ },
+ "pages": [
+  {
+   "id": "v1",
+   "name": "Version 1"
+  },
+  {
+   "id": "v2",
+   "name": "Version 2"
+  }
+ ],
+ "designSystems": [],
+ "boards": {
+  "Artboard-2brn.dc.html": {
+   "h": 600,
+   "handmade": true,
+   "title": "Artboard 1",
+   "w": 800,
+   "x": 0,
+   "y": 0
+  },
+  "Main.dc.html": {
+   "x": 900,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Login (Fig 4.2a)",
+   "is_interactive": true
+  },
+  "SignUp.dc.html": {
+   "x": 1370,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Sign Up (UC-01)",
+   "is_interactive": true
+  },
+  "HealthProfile.dc.html": {
+   "x": 1840,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Health Profile (Fig 4.2b)",
+   "is_interactive": true
+  },
+  "Scan.dc.html": {
+   "x": 2310,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Scan Food (Fig 4.3b)",
+   "is_interactive": true
+  },
+  "ConfirmPhoto.dc.html": {
+   "x": 2780,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Confirm Photo (UC-04)",
+   "is_interactive": true
+  },
+  "Home.dc.html": {
+   "x": 900,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Home (Fig 4.3a)",
+   "is_interactive": true
+  },
+  "Result.dc.html": {
+   "x": 1370,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Recognition Result (Fig 4.4a)",
+   "is_interactive": true
+  },
+  "Log.dc.html": {
+   "x": 1840,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Daily Log (Fig 4.4b)",
+   "is_interactive": true
+  },
+  "Insights.dc.html": {
+   "x": 2310,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Insights (Fig 4.5a)",
+   "is_interactive": true
+  },
+  "DietCoach.dc.html": {
+   "x": 2780,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Diet Coach (Fig 4.5b)"
+  },
+  "V2Login.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Login (Fig 4.2a)",
+   "page": "v2",
+   "is_interactive": true
+  },
+  "V2SignUp.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Sign Up (UC-01)",
+   "page": "v2",
+   "is_interactive": true
+  },
+  "V2HealthProfile.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Health Profile (Fig 4.2b)",
+   "page": "v2",
+   "is_interactive": true
+  },
+  "V2Scan.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Scan Food (Fig 4.3b)",
+   "page": "v2",
+   "is_interactive": true
+  },
+  "V2ConfirmPhoto.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Confirm Photo (UC-04)",
+   "page": "v2",
+   "is_interactive": true
+  },
+  "V2Home.dc.html": {
+   "x": 0,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Home (Fig 4.3a)",
+   "page": "v2",
+   "is_interactive": true
+  },
+  "V2Result.dc.html": {
+   "x": 470,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Recognition Result (Fig 4.4a)",
+   "page": "v2",
+   "is_interactive": true
+  },
+  "V2Log.dc.html": {
+   "x": 940,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Daily Log (Fig 4.4b)",
+   "page": "v2",
+   "is_interactive": true
+  },
+  "V2Insights.dc.html": {
+   "x": 1410,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Insights (Fig 4.5a)",
+   "page": "v2",
+   "is_interactive": true
+  },
+  "V2DietCoach.dc.html": {
+   "x": 1880,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Diet Coach (Fig 4.5b)",
+   "page": "v2"
+  }
+ },
+ "order": [
+  "Artboard-2brn.dc.html",
+  "Main.dc.html",
+  "SignUp.dc.html",
+  "HealthProfile.dc.html",
+  "Scan.dc.html",
+  "ConfirmPhoto.dc.html",
+  "Home.dc.html",
+  "Result.dc.html",
+  "Log.dc.html",
+  "Insights.dc.html",
+  "DietCoach.dc.html",
+  "V2Login.dc.html",
+  "V2SignUp.dc.html",
+  "V2HealthProfile.dc.html",
+  "V2Scan.dc.html",
+  "V2ConfirmPhoto.dc.html",
+  "V2Home.dc.html",
+  "V2Result.dc.html",
+  "V2Log.dc.html",
+  "V2Insights.dc.html",
+  "V2DietCoach.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 900,
+   "y": -260,
+   "text": "40% stage: authentication, profile, camera",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "t2": {
+   "x": 900,
+   "y": 1040,
+   "text": "Design only at 40%: code comes later (sample data)",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "t3": {
+   "x": 0,
+   "y": -260,
+   "text": "40% stage: authentication, profile, camera",
+   "kind": "title1",
+   "maxW": 2270,
+   "page": "v2"
+  },
+  "t4": {
+   "x": 0,
+   "y": 1040,
+   "text": "Design only at 40%: code comes later (sample data)",
+   "kind": "title1",
+   "maxW": 2270,
+   "page": "v2"
+  }
+ }
+}

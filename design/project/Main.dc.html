@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Login</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+.s,.s *{box-sizing:border-box}
+.s{width:390px;height:844px;position:relative;overflow:hidden;display:flex;flex-direction:column;background:#F3F8F1;color:#13251A;font-family:"Plus Jakarta Sans",sans-serif}
+.s a{text-decoration:none;color:inherit}
+.s h1,.s h2,.s p{margin:0}
+.s button,.s input,.s select{font:inherit;color:inherit}
+.s button{cursor:pointer}
+.s :focus-visible{outline:3px solid #FFB020;outline-offset:2px}
+.hero{background:#0F3D24;color:#fff;border-radius:0 0 36px 36px;position:relative}
+.top{height:92px;padding:16px 16px 0;display:flex;align-items:center;gap:8px;flex:none}
+.top h1{font-size:23px;font-weight:800}
+.ic{width:44px;height:44px;border-radius:22px;border:0;background:none;display:flex;align-items:center;justify-content:center;transition:background .2s,transform .2s;flex:none}
+.ic:hover{background:rgba(255,255,255,.16);transform:scale(1.08)}
+.ic.d:hover{background:#DDEBDC}
+.in{height:54px;width:100%;border:1.5px solid #7E9484;border-radius:16px;background:#fff;padding:0 16px;font-size:16px!important;transition:border-color .2s,box-shadow .2s}
+.in:hover{border-color:#2E7D32}
+.in:focus{border-color:#2E7D32;box-shadow:0 0 0 4px #CFEBCF;outline:none}
+.lb{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:#4A5C50}
+.btn{height:58px;border-radius:29px;background:#2E7D32;color:#fff!important;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;position:relative;overflow:hidden;box-shadow:0 10px 24px rgba(46,125,50,.28);transition:transform .22s,box-shadow .22s,background .22s;flex:none}
+.btn:hover{transform:translateY(-3px);background:#256B2A;box-shadow:0 16px 32px rgba(46,125,50,.4)}
+.btn:active{transform:scale(.98)}
+.btn:after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:rgba(255,255,255,.22);transform:skewX(-20deg);transition:left .5s}
+.btn:hover:after{left:120%}
+.chip{height:44px;padding:0 15px;border:1.5px solid #7E9484;border-radius:22px;background:#fff;font-size:14px!important;font-weight:600!important;transition:all .2s}
+.chip:hover{border-color:#2E7D32;transform:translateY(-2px)}
+.chip[aria-pressed=true]{background:#2E7D32;border-color:#2E7D32;color:#fff}
+.card{background:#fff;border-radius:22px;box-shadow:0 4px 18px rgba(15,61,36,.08);transition:transform .25s,box-shadow .25s}
+.card:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(15,61,36,.16)}
+.mut{color:#55675B;font-size:13px}
+.bar{height:8px;border-radius:4px;overflow:hidden}
+.bar i{display:block;height:8px;border-radius:4px;transform-origin:left;animation:grow 1s .5s cubic-bezier(.2,.8,.2,1) both}
+.nav{height:88px;margin-top:auto;background:#fff;border-radius:28px 28px 0 0;box-shadow:0 -6px 24px rgba(15,61,36,.1);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;font-size:12px;font-weight:600;color:#55675B;flex:none;position:relative}
+.nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:56px;transition:color .2s,transform .2s}
+.nav a:hover{color:#2E7D32;transform:translateY(-3px)}
+.nav a[aria-current]{color:#2E7D32}
+.nav span{width:60px;height:60px;margin-top:-32px;border-radius:30px;background:#2E7D32;display:flex;align-items:center;justify-content:center;animation:pulse 2.2s infinite}
+.seg{display:grid;background:#E1EDDF;border-radius:18px;padding:4px;gap:4px}
+.seg button{height:44px;border:0;border-radius:14px;background:none;font-weight:700!important;font-size:15px!important;transition:all .2s}
+.seg button:hover{background:#fff}
+.seg button[aria-pressed=true]{background:#2E7D32;color:#fff}
+.plate{animation:float 5s ease-in-out infinite}
+.up{animation:up .7s cubic-bezier(.2,.8,.2,1) both}
+.d1{animation-delay:.1s}.d2{animation-delay:.2s}.d3{animation-delay:.3s}.d4{animation-delay:.4s}.d5{animation-delay:.5s}
+.ring{animation:ring 1.4s .3s cubic-bezier(.2,.8,.2,1) both}
+.beam{position:absolute;left:10px;right:10px;top:0;height:3px;border-radius:2px;background:#C8F169;box-shadow:0 0 18px 4px rgba(200,241,105,.6);animation:beam 2.6s ease-in-out infinite alternate}
+.shut{width:82px;height:82px;border-radius:41px;border:4px solid #fff;display:flex;align-items:center;justify-content:center;transition:transform .2s}
+.shut i{width:64px;height:64px;border-radius:32px;background:#C8F169;transition:transform .2s}
+.shut:hover{transform:scale(1.08)}.shut:hover i{transform:scale(.88)}
+.col{transform-origin:bottom;animation:rise .9s cubic-bezier(.2,.8,.2,1) both;transition:filter .2s}
+.col:hover{filter:brightness(1.18)}
+.warn{animation:shake 3.5s 1s infinite}
+@keyframes up{from{transform:translateY(26px)} }
+@keyframes float{50%{transform:translateY(-10px) rotate(5deg)} }
+@keyframes grow{from{transform:scaleX(0)} }
+@keyframes rise{from{transform:scaleY(0)} }
+@keyframes ring{from{stroke-dasharray:0 440} }
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(46,125,50,.45)}80%,100%{box-shadow:0 0 0 16px rgba(46,125,50,0)} }
+@keyframes beam{from{top:8px}to{top:328px} }
+@keyframes shake{0%,8%,100%{transform:none}2%,6%{transform:rotate(-9deg)}4%{transform:rotate(9deg)} }
+@media (prefers-reduced-motion:reduce){.s *,.s *:after{animation:none!important;transition:none!important} }
+</style>
+</helmet>
+<div class="s">
+<div class="hero" style="height:352px;padding:36px 28px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;flex:none">
+<svg class="plate" viewBox="0 0 300 300" aria-hidden="true" style="position:absolute;width:260px;height:260px;right:-56px;top:-40px"><circle cx="150" cy="154" r="140" fill="#0A2817" opacity=".25"></circle><circle cx="150" cy="148" r="140" fill="#FBFAF5"></circle><circle cx="150" cy="148" r="112" fill="#EDEBE0"></circle><path d="M62 150c0-30 22-40 34-58 14-20 40-22 62-18 26 4 46 14 58 36 12 20 26 36 18 62-8 26-34 46-62 50-30 4-62 2-84-16-18-14-26-34-26-56z" fill="#EBB453"></path><path d="M84 150c2-26 26-52 60-54 34-2 62 18 68 48 4 28-20 56-58 58-38 2-72-18-70-52z" fill="#F4CB73"></path><g fill="#FFF4D4"><rect x="92" y="112" width="26" height="7" rx="3.5" transform="rotate(28 105 115)"></rect><rect x="134" y="92" width="26" height="7" rx="3.5" transform="rotate(-14 147 95)"></rect><rect x="178" y="112" width="26" height="7" rx="3.5" transform="rotate(42 191 115)"></rect><rect x="198" y="156" width="26" height="7" rx="3.5" transform="rotate(-30 211 159)"></rect><rect x="152" y="190" width="26" height="7" rx="3.5" transform="rotate(16 165 193)"></rect><rect x="96" y="180" width="26" height="7" rx="3.5" transform="rotate(-38 109 183)"></rect><rect x="132" y="134" width="26" height="7" rx="3.5" transform="rotate(60 145 137)"></rect><rect x="172" y="146" width="26" height="7" rx="3.5" transform="rotate(8 185 149)"></rect><rect x="74" y="146" width="24" height="7" rx="3.5" transform="rotate(80 86 149)"></rect></g><g fill="#E0762A"><rect x="118" y="106" width="22" height="6" rx="3" transform="rotate(-40 129 109)"></rect><rect x="186" y="180" width="22" height="6" rx="3" transform="rotate(50 197 183)"></rect><rect x="128" y="206" width="22" height="6" rx="3"></rect><rect x="200" y="132" width="20" height="6" rx="3" transform="rotate(70 210 135)"></rect></g><path d="M112 140c8-18 34-22 46-8 8 10 4 26-10 30-18 6-42-4-36-22z" fill="#8C4518"></path><path d="M118 140c8-12 26-14 34-4-10-4-22-2-34 4z" fill="#B9662B"></path><path d="M160 168c10-10 30-8 34 4 2 12-12 20-24 16-10-2-16-12-10-20z" fill="#8C4518"></path><g fill="#3F8F3A"><path d="M150 112c10-12 22-10 26-4-8 8-18 10-26 4z"></path><path d="M100 164c-2-12 6-18 14-18 0 10-4 18-14 18z"></path><path d="M180 206c10-6 18 0 18 6-8 4-16 0-18-6z"></path></g><circle cx="222" cy="112" r="17" fill="#F6E04B"></circle><circle cx="222" cy="112" r="12" fill="#FBF0A0"></circle></svg>
+<div class="up" style="width:60px;height:60px;border-radius:20px;background:#C8F169;color:#0F3D24;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center">NL</div>
+<h1 class="up d1" style="margin-top:16px;font-size:42px;font-weight:800;letter-spacing:-1px">NutriLens</h1>
+<p class="up d2" style="margin-top:6px;font-size:16px;line-height:1.45;color:#CFE6D3">AI Food Scanner and<br>Pakistani Diet Coach</p>
+</div>
+<div style="flex:1;padding:28px 28px 24px;display:flex;flex-direction:column;gap:16px">
+<label class="lb up d2">Email<input class="in" type="email" placeholder="user@example.com"></label>
+<label class="lb up d3">Password<input class="in" type="password" placeholder="Password"></label>
+<div class="up d4" style="display:flex;flex-direction:column;gap:4px;margin-top:6px"><a class="btn" href="Home.dc.html">Log In</a><button type="button" style="height:44px;border:0;background:none;color:#2E7D32;font-weight:600;font-size:15px">Forgot password?</button></div>
+<p style="margin-top:auto;text-align:center;font-size:15px">Don't have an account? <a href="SignUp.dc.html" style="display:inline-block;padding:12px 4px;color:#2E7D32;font-weight:800">Sign Up</a></p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
