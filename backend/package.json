@@ -1,0 +1,13 @@
+{
+  "name": "nutrilens-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=.env src/server.js",
+    "import-foods": "node --env-file=.env src/import-foods.js"
+  },
+  "dependencies": {
+    "mongodb": "^7.9.1"
+  }
+}

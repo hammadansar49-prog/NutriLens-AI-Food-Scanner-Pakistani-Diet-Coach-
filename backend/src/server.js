@@ -1,0 +1,75 @@
+import { readFileSync } from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import { authService } from './auth.js';
+import { connect } from './db.js';
+import { ApiError } from './errors.js';
+import { imageService, MAX_IMAGE_BYTES } from './images.js';
+import { profileService } from './profile.js';
+
+const { MONGODB_URI, DB_NAME = 'nutrilens', TOKEN_SECRET, TLS_KEY, TLS_CERT, HOST = '127.0.0.1', PORT = '3000', UPLOAD_DIR = 'uploads' } = process.env;
+if (!MONGODB_URI || !TOKEN_SECRET || TOKEN_SECRET.length < 32) {
+  console.error('Set MONGODB_URI and TOKEN_SECRET (32+ characters) in .env');
+  process.exit(1);
+}
+if (!TLS_KEY !== !TLS_CERT) {
+  console.error('Set both TLS_KEY and TLS_CERT, or neither');
+  process.exit(1);
+}
+
+const { client, db } = await connect(MONGODB_URI, DB_NAME);
+const auth = authService(db, TOKEN_SECRET);
+const profiles = profileService(db);
+const images = imageService(db, UPLOAD_DIR);
+
+const routes = {
+  'POST /api/auth/register': { run: async (r) => [201, await auth.register(await body(r))] },
+  'POST /api/auth/login': { run: async (r) => [200, await auth.login(await body(r))] },
+  'POST /api/auth/logout': { secure: true, run: async (_, s) => (auth.logout(s), [204]) },
+  'GET /api/profile': { secure: true, run: async (_, s) => [200, await profiles.get(s.sub)] },
+  'PUT /api/profile': { secure: true, run: async (r, s) => [200, await profiles.save(s.sub, await body(r))] },
+  'POST /api/images': { secure: true, run: async (r, s) => [201, await images.upload(s.sub, await raw(r, MAX_IMAGE_BYTES))] },
+};
+
+async function raw(req, limit) {
+  const chunks = [];
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size <= limit) chunks.push(c);
+  }
+  if (size > limit) throw new ApiError(413, 'Request is too large.');
+  return Buffer.concat(chunks);
+}
+
+async function body(req) {
+  const data = await raw(req, 16384);
+  let value;
+  try {
+    value = JSON.parse(data.toString());
+  } catch {
+    throw new ApiError(400, 'Request body must be JSON.');
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ApiError(400, 'Request body must be a JSON object.');
+  return value;
+}
+
+async function handle(req, res) {
+  let status, data;
+  try {
+    const route = routes[`${req.method} ${req.url.split('?')[0]}`];
+    if (!route) throw new ApiError(404, 'Not found.');
+    [status, data] = await route.run(req, route.secure && auth.authenticate(req.headers.authorization));
+  } catch (e) {
+    const known = e instanceof ApiError;
+    if (!known) console.error(e);
+    status = known ? e.status : 500;
+    data = { error: known ? e.message : 'Something went wrong. Please try again.', fields: known ? e.fields : undefined };
+  }
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(data && JSON.stringify(data));
+}
+
+const server = TLS_KEY ? https.createServer({ key: readFileSync(TLS_KEY), cert: readFileSync(TLS_CERT) }, handle) : http.createServer(handle);
+server.listen(Number(PORT), HOST, () => console.log(`NutriLens API on ${TLS_KEY ? 'https' : 'http'}://${HOST}:${PORT}`));
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => client.close().then(() => process.exit(0))));
