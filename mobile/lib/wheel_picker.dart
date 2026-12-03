@@ -21,7 +21,8 @@ Future<num?> showWheelPicker(
   return showModalBottomSheet<num>(
     context: context,
     backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(),
+    showDragHandle: true,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
     builder: (_) => _WheelSheet(title: title, min: min, max: max, step: step, initial: initial, text: text),
   );
 }
@@ -60,9 +61,16 @@ class _WheelSheetState extends State<_WheelSheet> {
     return v == v.roundToDouble() ? v.round() : v;
   }
 
+  static const _haptic = MethodChannel('nutrilens/haptic');
+
   void _changed(int i) {
-    // iOS has the picker tick; Android's own is too faint to feel.
-    defaultTargetPlatform == TargetPlatform.iOS ? HapticFeedback.selectionClick() : HapticFeedback.lightImpact();
+    // iOS has the picker tick; on Android the app's own vibrator call is used,
+    // because system haptics are often switched off.
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      _haptic.invokeMethod<void>('tick').catchError((_) => HapticFeedback.lightImpact());
+    } else {
+      HapticFeedback.selectionClick();
+    }
     setState(() => _index = i);
   }
 
@@ -76,7 +84,7 @@ class _WheelSheetState extends State<_WheelSheet> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(28, 22, 28, 22),
+        padding: const EdgeInsets.fromLTRB(28, 0, 28, 18),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -97,22 +105,33 @@ class _WheelSheetState extends State<_WheelSheet> {
                     alignment: Alignment.center,
                     children: [
                       Container(
-                        height: 54,
-                        decoration: const BoxDecoration(
-                          color: Color(0x2EF4B41A),
-                          border: Border.symmetric(horizontal: BorderSide(color: haldi, width: 2)),
+                        height: 58,
+                        decoration: BoxDecoration(
+                          color: const Color(0x2EF4B41A),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: haldi, width: 2),
                         ),
                       ),
-                      ScrollConfiguration(
+                      ShaderMask(
+                        shaderCallback: (r) => const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
+                          stops: [0, .22, .78, 1],
+                        ).createShader(r),
+                        blendMode: BlendMode.dstIn,
+                        child: ScrollConfiguration(
                         behavior: ScrollConfiguration.of(context)
                             .copyWith(dragDevices: PointerDeviceKind.values.toSet(), scrollbars: false),
                         child: ListWheelScrollView.useDelegate(
                           key: const Key('wheel'),
                           controller: _scroll,
-                          itemExtent: 50,
-                          diameterRatio: 1.35,
-                          perspective: .004,
-                          physics: const FixedExtentScrollPhysics(),
+                          itemExtent: 56,
+                          // A flatter wheel keeps the side rows readable.
+                          diameterRatio: 2.4,
+                          squeeze: 1.05,
+                          overAndUnderCenterOpacity: .45,
+                          physics: const FixedExtentScrollPhysics(parent: BouncingScrollPhysics()),
                           onSelectedItemChanged: _changed,
                           childDelegate: ListWheelChildBuilderDelegate(
                             childCount: _count,
@@ -121,13 +140,13 @@ class _WheelSheetState extends State<_WheelSheet> {
                               return Center(
                                 child: Text(
                                   widget.text(_value(i)),
-                                  style: on ? display(32, color: pine) : body(24, color: muted, weight: 500),
+                                  style: on ? display(32, color: pine) : body(22, color: muted, weight: 500),
                                 ),
                               );
                             },
                           ),
                         ),
-                      ),
+                      )),
                     ],
                   ),
                 ),
