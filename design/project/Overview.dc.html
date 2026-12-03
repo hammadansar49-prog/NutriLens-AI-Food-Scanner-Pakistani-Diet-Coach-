@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NutriLens screens overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#D9520B}a:hover{color:#111114}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes scan{0%{top:6%}50%{top:90%}100%{top:6%}}
+@keyframes glow{0%,100%{box-shadow:0 10px 24px rgba(255,106,26,.35)}50%{box-shadow:0 14px 34px rgba(255,106,26,.55)}}
+@keyframes fill{from{stroke-dashoffset:408}}
+.spin{animation:spin 70s linear infinite}
+.float{animation:float 3.4s ease-in-out infinite}
+.f2{animation-delay:-1.1s}.f3{animation-delay:-2.3s}
+.rise{animation:rise .55s cubic-bezier(.2,.85,.25,1) both}
+.r2{animation-delay:.07s}.r3{animation-delay:.14s}.r4{animation-delay:.21s}.r5{animation-delay:.28s}
+.scanline{animation:scan 2.8s ease-in-out infinite}
+.glow{animation:glow 2.4s ease-in-out infinite}
+.dot{transition:width .3s ease,background .3s ease}
+</style>
+</helmet>
+<div style="width:1440px;height:1520px;box-sizing:border-box;padding:70px 72px;background:radial-gradient(70% 40% at 90% 0%,rgba(255,170,110,.45),rgba(255,170,110,0) 60%),radial-gradient(60% 40% at 0% 100%,rgba(255,214,170,.4),rgba(255,214,170,0) 60%),#F6F5F3;font-family:'Plus Jakarta Sans',sans-serif;color:#111114;display:flex;flex-direction:column;gap:46px">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <span style="font-size:15px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#D9520B">App screens</span>
+      <h1 style="margin:0;font-size:56px;font-weight:800;letter-spacing:-.03em;line-height:1">Nutri<span style="background:linear-gradient(135deg,#FF9A3C,#FF5F0F);-webkit-background-clip:text;background-clip:text;color:transparent">Lens</span></h1>
+      <p style="margin:0;font-size:18px;color:#6E6E76">AI Food Scanner and Pakistani Diet Coach</p>
+    </div>
+    <div style="display:flex;gap:10px">
+      <span style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#FFA24C,#FF6A1A)"></span>
+      <span style="width:44px;height:44px;border-radius:14px;background:#111114"></span>
+      <span style="width:44px;height:44px;border-radius:14px;background:#F6F5F3;border:2px solid #E6E3DF"></span>
+      <span style="width:44px;height:44px;border-radius:14px;background:#fff;box-shadow:0 6px 16px rgba(17,17,20,.08)"></span>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:40px 30px;justify-items:center">
+    <div style="display:flex;flex-direction:column;gap:14px;align-items:center">
+      <div style="width:273px;height:591px;border-radius:34px;overflow:hidden;box-shadow:0 24px 50px rgba(17,17,20,.14);background:#fff;border:6px solid #fff">
+        <div style="width:390px;height:844px;transform:scale(.7);transform-origin:0 0;overflow:hidden">
+          <dc-import name="Main" hint-size="390px,844px"></dc-import>
+        </div>
+      </div>
+      <span style="font-size:16px;font-weight:800;color:#111114">Onboarding</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;align-items:center">
+      <div style="width:273px;height:591px;border-radius:34px;overflow:hidden;box-shadow:0 24px 50px rgba(17,17,20,.14);background:#fff;border:6px solid #fff">
+        <div style="width:390px;height:844px;transform:scale(.7);transform-origin:0 0;overflow:hidden">
+          <dc-import name="Login" hint-size="390px,844px"></dc-import>
+        </div>
+      </div>
+      <span style="font-size:16px;font-weight:800;color:#111114">Log in</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;align-items:center">
+      <div style="width:273px;height:591px;border-radius:34px;overflow:hidden;box-shadow:0 24px 50px rgba(17,17,20,.14);background:#fff;border:6px solid #fff">
+        <div style="width:390px;height:844px;transform:scale(.7);transform-origin:0 0;overflow:hidden">
+          <dc-import name="SignUp" hint-size="390px,844px"></dc-import>
+        </div>
+      </div>
+      <span style="font-size:16px;font-weight:800;color:#111114">Sign up</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;align-items:center">
+      <div style="width:273px;height:591px;border-radius:34px;overflow:hidden;box-shadow:0 24px 50px rgba(17,17,20,.14);background:#fff;border:6px solid #fff">
+        <div style="width:390px;height:844px;transform:scale(.7);transform-origin:0 0;overflow:hidden">
+          <dc-import name="Profile" hint-size="390px,844px"></dc-import>
+        </div>
+      </div>
+      <span style="font-size:16px;font-weight:800;color:#111114">Health profile</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;align-items:center">
+      <div style="width:273px;height:591px;border-radius:34px;overflow:hidden;box-shadow:0 24px 50px rgba(17,17,20,.14);background:#fff;border:6px solid #fff">
+        <div style="width:390px;height:844px;transform:scale(.7);transform-origin:0 0;overflow:hidden">
+          <dc-import name="Picker" hint-size="390px,844px"></dc-import>
+        </div>
+      </div>
+      <span style="font-size:16px;font-weight:800;color:#111114">Weight picker</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;align-items:center">
+      <div style="width:273px;height:591px;border-radius:34px;overflow:hidden;box-shadow:0 24px 50px rgba(17,17,20,.14);background:#fff;border:6px solid #fff">
+        <div style="width:390px;height:844px;transform:scale(.7);transform-origin:0 0;overflow:hidden">
+          <dc-import name="Home" hint-size="390px,844px"></dc-import>
+        </div>
+      </div>
+      <span style="font-size:16px;font-weight:800;color:#111114">Home</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;align-items:center">
+      <div style="width:273px;height:591px;border-radius:34px;overflow:hidden;box-shadow:0 24px 50px rgba(17,17,20,.14);background:#fff;border:6px solid #fff">
+        <div style="width:390px;height:844px;transform:scale(.7);transform-origin:0 0;overflow:hidden">
+          <dc-import name="Scanner" hint-size="390px,844px"></dc-import>
+        </div>
+      </div>
+      <span style="font-size:16px;font-weight:800;color:#111114">Scanner</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;align-items:center">
+      <div style="width:273px;height:591px;border-radius:34px;overflow:hidden;box-shadow:0 24px 50px rgba(17,17,20,.14);background:#fff;border:6px solid #fff">
+        <div style="width:390px;height:844px;transform:scale(.7);transform-origin:0 0;overflow:hidden">
+          <dc-import name="Confirm" hint-size="390px,844px"></dc-import>
+        </div>
+      </div>
+      <span style="font-size:16px;font-weight:800;color:#111114">Confirm photo</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1520}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
