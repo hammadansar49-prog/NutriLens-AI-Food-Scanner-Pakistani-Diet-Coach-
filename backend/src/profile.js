@@ -10,10 +10,18 @@ const GOALS = ['Weight loss', 'Muscle gain'];
 // UC-03 requires range checks but gives no limits; these are placeholders.
 const RANGES = { age: [10, 100], height_cm: [100, 250], weight_kg: [25, 300] };
 
-// Mifflin-St Jeor resting energy (Section 2.2). The document gives no activity
-// level or goal adjustment, so none is applied.
-export function dailyCalorieTarget({ age, gender, height_cm, weight_kg }) {
-  return Math.round(10 * weight_kg + 6.25 * height_cm - 5 * age + (gender === 'Male' ? 5 : -161));
+// The document (Section 2.2) gives Mifflin-St Jeor but no activity level or goal
+// adjustment; the user asked for the goal to count. The profile has no activity
+// question, so the lowest level (sedentary, x1.2) is used.
+const SEDENTARY = 1.2;
+// Weight loss: 500 kcal below, the lower end of the NHS/NICE 500-600 kcal deficit.
+// Muscle gain: 250 kcal above, within 200-300 kcal (PMC6680710).
+const GOAL_CHANGE = { 'Weight loss': -500, 'Muscle gain': 250 };
+
+export function dailyCalorieTarget({ age, gender, height_cm, weight_kg, goal }) {
+  const resting = 10 * weight_kg + 6.25 * height_cm - 5 * age + (gender === 'Male' ? 5 : -161);
+  // A loss target never goes below resting energy.
+  return Math.round(Math.max(resting, resting * SEDENTARY + (GOAL_CHANGE[goal] ?? 0)));
 }
 
 function validate(input) {
