@@ -9,7 +9,7 @@ const d = (v) => v instanceof Date;
 const b = (v) => typeof v === 'boolean';
 const list = (v) => Array.isArray(v) && v.every(s);
 const entities = {
-  users: { user_id: s, name: s, email: s, password_hash: s, created_at: d },
+  users: { user_id: s, name: s, email: s, password_hash: s, created_at: d, photo_path: s },
   health_profiles: { profile_id: s, user_id: s, age: n, gender: s, height_cm: n, weight_kg: n, health_conditions: list, dietary_preferences: s, goal: s },
   food_items: { food_id: s, name: s, category: s, standard_portion_g: n, calories_per_100g: n, protein_per_100g: n, carbs_per_100g: n, fat_per_100g: n },
   food_images: { image_id: s, user_id: s, file_path: s, predicted_label: s, confidence: n, captured_at: d },
@@ -19,8 +19,9 @@ const entities = {
   alerts: { alert_id: s, user_id: s, alert_type: s, message: s, severity: s, is_read: b, created_at: d },
 };
 // Firebase Authentication holds the password, so password_hash stays empty.
+// photo_path is not in the ERD; added on the user's request for a profile photo.
 // An image has no label until recognition has run; a meal entry may have no image.
-const optional = { users: ['password_hash'], food_images: ['predicted_label', 'confidence'], meal_entries: ['image_id'] };
+const optional = { users: ['password_hash', 'photo_path'], food_images: ['predicted_label', 'confidence'], meal_entries: ['image_id'] };
 
 export function check(entity, data) {
   const fields = entities[entity];

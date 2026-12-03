@@ -1,6 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
+
 
 class ApiException implements Exception {
   ApiException(this.message, {this.status, this.fields = const {}});
@@ -22,16 +29,18 @@ class HealthProfile {
     this.dailyCalorieTarget,
   });
 
-  factory HealthProfile.fromJson(Map<String, dynamic> j) => HealthProfile(
-        age: j['age'] as num,
-        gender: j['gender'] as String,
-        heightCm: j['height_cm'] as num,
-        weightKg: j['weight_kg'] as num,
-        healthConditions: (j['health_conditions'] as List).cast<String>(),
-        dietaryPreferences: j['dietary_preferences'] as String,
-        goal: j['goal'] as String,
-        dailyCalorieTarget: j['daily_calorie_target'] as num?,
-      );
+  factory HealthProfile.fromJson(Map<String, dynamic> j) {
+    final p = HealthProfile(
+      age: j['age'] as num,
+      gender: j['gender'] as String,
+      heightCm: j['height_cm'] as num,
+      weightKg: j['weight_kg'] as num,
+      healthConditions: (j['health_conditions'] as List).cast<String>(),
+      dietaryPreferences: j['dietary_preferences'] as String,
+      goal: j['goal'] as String,
+    );
+    return p..dailyCalorieTarget = _dailyCalorieTarget(p);
+  }
 
   final num? age;
   final String gender;
@@ -40,7 +49,7 @@ class HealthProfile {
   final List<String> healthConditions;
   final String dietaryPreferences;
   final String goal;
-  final num? dailyCalorieTarget;
+  num? dailyCalorieTarget;
 
   Map<String, dynamic> toJson() => {
         'age': age,
@@ -53,89 +62,538 @@ class HealthProfile {
       };
 }
 
-/// Client for the NutriLens REST API. The session lives in memory only.
+// Section 2.2: Mifflin-St Jeor, sedentary (x1.2), with the goal change the user
+// asked for (-500 kcal for weight loss, +250 kcal for muscle gain). A loss
+// target never goes below resting energy. Same rule as backend/src/profile.js.
+num _dailyCalorieTarget(HealthProfile p) {
+  final resting = 10 * p.weightKg! + 6.25 * p.heightCm! - 5 * p.age! + (p.gender == 'Male' ? 5 : -161);
+  final change = {'Weight loss': -500, 'Muscle gain': 250}[p.goal] ?? 0;
+  return (resting * 1.2 + change < resting ? resting : resting * 1.2 + change).round();
+}
+
+/// Account details. Not in the document; added on the user's request.
+class Account {
+  Account(this.name, this.email, this.hasPhoto);
+
+  final String name, email;
+  final bool hasPhoto;
+}
+
+/// An uploaded food photo.
+class Upload {
+  Upload(this.at, this.bytes, this.isFood);
+
+  final DateTime at;
+  final Uint8List bytes;
+  final bool isFood;
+}
+
+/// Labels from ML Kit's on-device model that mean the photo shows food.
+/// Added on the user's request (2026-12-04): it only tells food from
+/// not-food; naming the dish is the CNN's job in a later stage.
+const _foodLabels = {
+  'food', 'fast food', 'cuisine', 'dish', 'meal', 'recipe', 'vegetable', 'fruit', 'bread', 'rice',
+  'noodle', 'pizza', 'cake', 'cookie', 'dessert', 'sushi', 'hot dog', 'cheeseburger', 'bento',
+  'pasta', 'soup', 'salad', 'meat', 'egg', 'baked goods', 'snack', 'sandwich', 'curry', 'produce',
+};
+
+/// Whether ML Kit finds food in the photo at [path].
+Future<bool> detectFood(String path) async {
+  final labeler = ImageLabeler(options: ImageLabelerOptions(confidenceThreshold: 0.6));
+  try {
+    final labels = await labeler.processImage(InputImage.fromFilePath(path));
+    return labels.any((l) => _foodLabels.contains(l.label.toLowerCase()));
+  } finally {
+    await labeler.close();
+  }
+}
+
+
+/// The app's data layer. Until the backend is deployed, the app talks to
+/// Firebase (Authentication and Cloud Firestore) directly through their REST
+/// APIs. Dart's own HTTP client tries IPv4 and IPv6 together, so a network
+/// whose IPv6 route is broken does not stall the app the way the Firebase
+/// SDKs did (about 80 seconds per request on the tester's Wi-Fi).
 class Api {
-  Api(this.baseUrl);
+  Api([this.baseUrl = '']);
 
+  /// Kept for the later move to the deployed backend; not used now.
   final String baseUrl;
-  String? _token;
 
-  Future<void> register(String name, String email, String password) async {
-    final r = await _json('POST', '/api/auth/register', {'name': name, 'email': email, 'password': password});
-    _token = r!['token'] as String;
+  final _http = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+  String get _key => Firebase.app().options.apiKey;
+  String get _project => Firebase.app().options.projectId;
+  String get _docs => 'https://firestore.googleapis.com/v1/projects/$_project/databases/(default)/documents';
+  String _docName(String path) => 'projects/$_project/databases/(default)/documents/$path';
+
+  /// The signed-in user's name.
+  String? name;
+
+  /// Last loaded data, kept in memory so screens open without a spinner and
+  /// refresh in the background.
+  HealthProfile? cachedProfile;
+  Account? cachedAccount;
+  Uint8List? cachedPhoto;
+  List<Upload>? cachedUploads;
+  final _checked = <String, bool>{};
+
+  // The login, kept in a file in the app's private storage.
+  String? _uid, _email, _idToken, _refreshToken;
+  DateTime _expires = DateTime(0);
+  File? _sessionFile;
+
+  bool get signedIn => _uid != null;
+  String get uid {
+    final u = _uid;
+    if (u == null) throw ApiException('Please log in.', status: 401);
+    return u;
   }
 
-  Future<void> login(String email, String password) async {
-    final r = await _json('POST', '/api/auth/login', {'email': email, 'password': password});
-    _token = r!['token'] as String;
-  }
+  /// Whether the intro slides have been shown on this phone.
+  bool onboarded = false;
+  File? _flag;
 
-  Future<void> resetPassword(String email) async => _json('POST', '/api/auth/reset-password', {'email': email});
-
-  Future<void> logout() async {
+  Future<void> markOnboarded() async {
+    onboarded = true;
     try {
-      await _json('POST', '/api/auth/logout');
-    } on ApiException catch (e) {
-      if (e.status != 401) rethrow;
+      await _flag?.writeAsString('1', flush: true);
+    } on FileSystemException {
+      // Shown again next time; nothing else depends on it.
     }
-    _token = null;
   }
 
-  /// Null when the user has not set up a profile yet.
-  Future<HealthProfile?> profile() async {
+  /// Reads the saved login and the intro flag.
+  Future<void> restore() async {
     try {
-      return HealthProfile.fromJson((await _json('GET', '/api/profile'))!);
-    } on ApiException catch (e) {
-      if (e.status == 404) return null;
-      rethrow;
+      final dir = await const MethodChannel('nutrilens/storage').invokeMethod<String>('dir');
+      if (dir != null) {
+        _flag = File('$dir/onboarded');
+        onboarded = await _flag!.exists();
+        _sessionFile = File('$dir/session.json');
+        if (await _sessionFile!.exists()) {
+          final j = jsonDecode(await _sessionFile!.readAsString()) as Map<String, dynamic>;
+          _uid = j['uid'] as String?;
+          _email = j['email'] as String?;
+          name = j['name'] as String?;
+          _refreshToken = j['refresh'] as String?;
+        }
+      }
+    } on MissingPluginException {
+      _flag = null;
+    } on FormatException {
+      _uid = null;
+    } on FileSystemException {
+      _uid = null;
     }
   }
 
-  Future<HealthProfile> saveProfile(HealthProfile p) async =>
-      HealthProfile.fromJson((await _json('PUT', '/api/profile', p.toJson()))!);
-
-  Future<void> uploadImage(File file) async =>
-      _send('POST', '/api/images', await file.readAsBytes(), 'application/octet-stream');
-
-  Future<Map<String, dynamic>?> _json(String method, String path, [Object? body]) =>
-      _send(method, path, body == null ? null : utf8.encode(jsonEncode(body)), 'application/json');
-
-  Future<Map<String, dynamic>?> _send(String method, String path, List<int>? body, String type) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  Future<void> _saveSession() async {
     try {
-      return await _exchange(client, method, path, body, type).timeout(const Duration(seconds: 30));
+      final f = _sessionFile;
+      if (f == null) return;
+      if (_uid == null) {
+        if (await f.exists()) await f.delete();
+      } else {
+        await f.writeAsString(
+            jsonEncode({'uid': _uid, 'email': _email, 'name': name, 'refresh': _refreshToken}),
+            flush: true);
+      }
+    } on FileSystemException {
+      // The user logs in again next time.
+    }
+  }
+
+  void _setTokens(Map<String, dynamic> r) {
+    _idToken = (r['idToken'] ?? r['id_token']) as String?;
+    _refreshToken = (r['refreshToken'] ?? r['refresh_token'] ?? _refreshToken) as String?;
+    final secs = int.tryParse('${r['expiresIn'] ?? r['expires_in'] ?? '3600'}') ?? 3600;
+    _expires = DateTime.now().add(Duration(seconds: secs - 120));
+    _uid = (r['localId'] ?? r['user_id'] ?? _uid) as String?;
+    _email = (r['email'] ?? _email) as String?;
+  }
+
+  /// A valid ID token, refreshed when it is about to expire.
+  Future<String> _token() async {
+    if (_uid == null || _refreshToken == null) throw ApiException('Please log in.', status: 401);
+    if (_idToken != null && DateTime.now().isBefore(_expires)) return _idToken!;
+    final r = await _send('POST', 'https://securetoken.googleapis.com/v1/token?key=$_key',
+        form: 'grant_type=refresh_token&refresh_token=${Uri.encodeQueryComponent(_refreshToken!)}');
+    _setTokens(r);
+    return _idToken!;
+  }
+
+  /// One HTTP request; returns the decoded JSON body.
+  Future<Map<String, dynamic>> _send(String method, String url,
+      {Object? json, String? form, String? token, bool allowNotFound = false}) async {
+    final HttpClientRequest req;
+    try {
+      req = await _http.openUrl(method, Uri.parse(url));
+    } on SocketException {
+      throw ApiException('Cannot reach the internet. Check your connection and try again.');
+    } on HandshakeException {
+      throw ApiException('Cannot reach the internet. Check your connection and try again.');
+    }
+    req.headers.set('X-Android-Package', 'com.example.nutrilens');
+    if (token != null) req.headers.set('Authorization', 'Bearer $token');
+    if (json != null) {
+      req.headers.contentType = ContentType.json;
+      req.add(utf8.encode(jsonEncode(json)));
+    } else if (form != null) {
+      req.headers.contentType = ContentType('application', 'x-www-form-urlencoded', charset: 'utf-8');
+      req.add(utf8.encode(form));
+    }
+    final HttpClientResponse res;
+    final String text;
+    try {
+      res = await req.close();
+      text = await res.transform(utf8.decoder).join();
+    } on SocketException {
+      throw ApiException('Cannot reach the internet. Check your connection and try again.');
+    } on HttpException {
+      throw ApiException('Cannot reach the internet. Check your connection and try again.');
+    }
+    final body = text.isEmpty ? <String, dynamic>{} : jsonDecode(text);
+    if (res.statusCode == 404 && allowNotFound) return {};
+    if (res.statusCode >= 400) {
+      final err = body is Map ? body['error'] : null;
+      final msg = err is Map ? '${err['message'] ?? ''}' : '$err';
+      throw _ServerError(res.statusCode, msg);
+    }
+    if (body is List) return {'list': body};
+    return body as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> _authCall(String action, Map<String, dynamic> body) =>
+      _send('POST', 'https://identitytoolkit.googleapis.com/v1/accounts:$action?key=$_key', json: body);
+
+  // ---- Firestore REST helpers ----
+
+  static Map<String, dynamic> _enc(Object? v) {
+    if (v == null) return {'nullValue': null};
+    if (v is bool) return {'booleanValue': v};
+    if (v is int) return {'integerValue': '$v'};
+    if (v is num) return {'doubleValue': v};
+    if (v is String) return {'stringValue': v};
+    if (v is Uint8List) return {'bytesValue': base64Encode(v)};
+    if (v is DateTime) return {'timestampValue': v.toUtc().toIso8601String()};
+    if (v is List) return {'arrayValue': {'values': v.map(_enc).toList()}};
+    if (v is Map<String, dynamic>) return {'mapValue': {'fields': v.map((k, x) => MapEntry(k, _enc(x)))}};
+    throw ArgumentError('Cannot store $v');
+  }
+
+  static Object? _dec(Map<String, dynamic> v) {
+    if (v.containsKey('stringValue')) return v['stringValue'];
+    if (v.containsKey('integerValue')) return int.parse('${v['integerValue']}');
+    if (v.containsKey('doubleValue')) return (v['doubleValue'] as num).toDouble();
+    if (v.containsKey('booleanValue')) return v['booleanValue'];
+    if (v.containsKey('bytesValue')) return base64Decode(v['bytesValue'] as String);
+    if (v.containsKey('timestampValue')) return DateTime.parse(v['timestampValue'] as String).toLocal();
+    if (v.containsKey('arrayValue')) {
+      return ((v['arrayValue']['values'] as List?) ?? []).map((x) => _dec(x as Map<String, dynamic>)).toList();
+    }
+    if (v.containsKey('mapValue')) return _fields(v['mapValue'] as Map<String, dynamic>);
+    return null;
+  }
+
+  static Map<String, dynamic> _fields(Map<String, dynamic> doc) =>
+      ((doc['fields'] as Map<String, dynamic>?) ?? {}).map((k, v) => MapEntry(k, _dec(v as Map<String, dynamic>)));
+
+  /// A document's fields, or null when it does not exist.
+  Future<Map<String, dynamic>?> _get(String path) async {
+    final d = await _send('GET', '$_docs/$path', token: await _token(), allowNotFound: true);
+    return d.isEmpty ? null : _fields(d);
+  }
+
+  /// Writes documents in one commit. With [merge], only the given fields change.
+  Future<void> _write(List<(String path, Map<String, dynamic> data, {bool merge, List<String> serverTime})> docs) async {
+    await _send('POST', '$_docs:commit', token: await _token(), json: {
+      'writes': [
+        for (final d in docs)
+          {
+            'update': {'name': _docName(d.$1), 'fields': d.$2.map((k, v) => MapEntry(k, _enc(v)))},
+            if (d.merge) 'updateMask': {'fieldPaths': d.$2.keys.toList()},
+            if (d.serverTime.isNotEmpty)
+              'updateTransforms': [
+                for (final f in d.serverTime) {'fieldPath': f, 'setToServerValue': 'REQUEST_TIME'}
+              ],
+          }
+      ]
+    });
+  }
+
+  static final _rand = Random.secure();
+  static String _newId() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    return List.generate(20, (_) => chars[_rand.nextInt(chars.length)]).join();
+  }
+
+  // ---- Errors ----
+
+  Future<T> _run<T>(Future<T> Function() f) async {
+    try {
+      return await f().timeout(const Duration(seconds: 25));
     } on ApiException {
       rethrow;
     } on TimeoutException {
-      throw ApiException('The server took too long to respond. Please try again.');
-    } on IOException {
-      throw ApiException('Cannot reach the server. Check your internet connection and try again.');
+      throw ApiException('The connection is slow. Please try again.');
+    } on _ServerError catch (e) {
+      throw _serverError(e);
     } on FormatException {
-      throw ApiException('The server sent an unexpected response. Please try again.');
-    } finally {
-      client.close(force: true);
+      throw ApiException('Something went wrong. Please try again.');
     }
   }
 
-  Future<Map<String, dynamic>?> _exchange(
-      HttpClient client, String method, String path, List<int>? body, String type) async {
-    final request = await client.openUrl(method, Uri.parse('$baseUrl$path'));
-    if (_token != null) request.headers.set('Authorization', 'Bearer $_token');
-    if (body != null) {
-      request.headers.set('Content-Type', type);
-      request.contentLength = body.length;
-      request.add(body);
+  ApiException _serverError(_ServerError e) {
+    final code = e.message.split(' ').first;
+    switch (code) {
+      case 'INVALID_LOGIN_CREDENTIALS':
+      case 'INVALID_PASSWORD':
+      case 'EMAIL_NOT_FOUND':
+      case 'USER_DISABLED':
+        return ApiException('Incorrect email or password.', status: 401);
+      case 'INVALID_EMAIL':
+        return ApiException('Please correct the highlighted fields.', fields: {'email': 'Enter a valid email address.'});
+      case 'EMAIL_EXISTS':
+        return ApiException('This email address is already registered.',
+            status: 409, fields: {'email': 'This email address is already registered.'});
+      case 'WEAK_PASSWORD':
+        return ApiException('Please correct the highlighted fields.', fields: {'password': 'Password must be 8 to 128 characters.'});
+      case 'TOO_MANY_ATTEMPTS_TRY_LATER':
+        return ApiException('Too many attempts. Please try again later.', status: 429);
+      case 'TOKEN_EXPIRED':
+      case 'INVALID_REFRESH_TOKEN':
+      case 'INVALID_ID_TOKEN':
+      case 'USER_NOT_FOUND':
+      case 'CREDENTIAL_TOO_OLD_LOGIN_AGAIN':
+        return ApiException('Please log in.', status: 401);
     }
-    final response = await request.close();
-    final text = await utf8.decodeStream(response);
-    final data = text.isEmpty ? null : jsonDecode(text) as Map<String, dynamic>;
-    if (response.statusCode >= 400) {
-      throw ApiException(
-        data?['error'] as String? ?? 'Something went wrong. Please try again.',
-        status: response.statusCode,
-        fields: (data?['fields'] as Map<String, dynamic>? ?? {}).cast<String, String>(),
-      );
-    }
-    return data;
+    if (e.status == 401 || e.status == 403) return ApiException('Please log in.', status: 401);
+    return ApiException('Something went wrong. Please try again.');
   }
+
+  static final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
+  // UC-01
+  Future<void> register(String userName, String email, String password) => _run(() async {
+        final n = userName.trim(), e = email.trim().toLowerCase();
+        final fields = <String, String>{};
+        if (n.isEmpty || n.length > 100) fields['name'] = 'Enter your name.';
+        if (e.length > 254 || !_emailPattern.hasMatch(e)) fields['email'] = 'Enter a valid email address.';
+        if (password.length < 8 || password.length > 128) fields['password'] = 'Password must be 8 to 128 characters.';
+        if (fields.isNotEmpty) throw ApiException('Please correct the highlighted fields.', fields: fields);
+        _setTokens(await _authCall('signUp', {'email': e, 'password': password, 'returnSecureToken': true}));
+        await _authCall('update', {'idToken': _idToken, 'displayName': n, 'returnSecureToken': false});
+        name = n;
+        await _write([
+          ('users/$_uid', {'user_id': _uid, 'name': n, 'email': e}, merge: false, serverTime: ['created_at'])
+        ]);
+        await _saveSession();
+      });
+
+  // UC-02
+  Future<void> login(String email, String password) => _run(() async {
+        final e = email.trim().toLowerCase();
+        if (e.isEmpty || password.isEmpty) throw ApiException('Incorrect email or password.', status: 401);
+        final r = await _authCall('signInWithPassword', {'email': e, 'password': password, 'returnSecureToken': true});
+        _setTokens(r);
+        name = r['displayName'] as String?;
+        if (name == null || name!.isEmpty) name = (await _get('users/$_uid'))?['name'] as String?;
+        await _saveSession();
+      });
+
+  // UC-02, 2a
+  Future<void> resetPassword(String email) => _run(() async {
+        final e = email.trim().toLowerCase();
+        if (e.isEmpty) throw ApiException('Enter your email address.');
+        try {
+          await _authCall('sendOobCode', {'requestType': 'PASSWORD_RESET', 'email': e});
+        } on _ServerError catch (x) {
+          if (x.message.startsWith('INVALID_EMAIL')) throw ApiException('Enter a valid email address.');
+          if (!x.message.startsWith('EMAIL_NOT_FOUND')) rethrow;
+        }
+      });
+
+  Future<void> logout() async {
+    _uid = _email = _idToken = _refreshToken = null;
+    name = null;
+    cachedProfile = null;
+    cachedAccount = null;
+    cachedPhoto = null;
+    cachedUploads = null;
+    await _saveSession();
+  }
+
+  /// Null when the user has not set up a profile yet.
+  Future<HealthProfile?> profile() => _run(() async {
+        final d = await _get('health_profiles/$uid');
+        return cachedProfile = d == null ? null : HealthProfile.fromJson(d);
+      });
+
+  static const _ranges = {'age': [10, 100], 'height_cm': [100, 250], 'weight_kg': [25, 300]};
+
+  // UC-03
+  Future<HealthProfile> saveProfile(HealthProfile p) => _run(() async {
+        final j = p.toJson();
+        final fields = <String, String>{};
+        _ranges.forEach((f, r) {
+          final v = j[f];
+          if (v is! num || v < r[0] || v > r[1]) fields[f] = 'Enter a value from ${r[0]} to ${r[1]}.';
+        });
+        if (!fields.containsKey('age') && j['age'] is! int) fields['age'] = 'Enter a whole number.';
+        if (!['Male', 'Female'].contains(p.gender)) fields['gender'] = 'Select a gender.';
+        if (!['Vegetarian', 'Non-vegetarian'].contains(p.dietaryPreferences)) fields['dietary_preferences'] = 'Select a dietary preference.';
+        if (!['Weight loss', 'Muscle gain'].contains(p.goal)) fields['goal'] = 'Select a goal.';
+        if (fields.isNotEmpty) throw ApiException('Please correct the highlighted fields.', fields: fields);
+        final data = {'profile_id': uid, 'user_id': uid, ...j};
+        await _write([('health_profiles/$uid', data, merge: false, serverTime: <String>[])]);
+        return cachedProfile = HealthProfile.fromJson(data);
+      });
+
+  /// UC-04, step 5. Only photos with food in them are uploaded; see [detectFood].
+  /// Recognition (UC-05) belongs to a later stage.
+  Future<void> uploadImage(File file) => _run(() async {
+        final data = await FlutterImageCompress.compressWithFile(file.path, minWidth: 1024, minHeight: 1024, quality: 70);
+        if (data == null) throw ApiException('Upload a JPEG or PNG photo.');
+        final id = _newId();
+        await _write([
+          ('food_image_files/$id', {'user_id': uid, 'data': data}, merge: false, serverTime: <String>[]),
+          (
+            'food_images/$id',
+            {'image_id': id, 'user_id': uid, 'file_path': 'food_image_files/$id', 'is_food': true},
+            merge: false,
+            serverTime: ['captured_at']
+          ),
+        ]);
+        cachedUploads = [Upload(DateTime.now(), data, true), ...?cachedUploads];
+      });
+
+  /// The user's uploaded food photos, newest first. Shown on Home on the
+  /// user's request; recognition and calories come in a later stage.
+  Future<List<Upload>> uploads() => _run(() async {
+        final r = await _send('POST', '$_docs:runQuery', token: await _token(), json: {
+          'structuredQuery': {
+            'from': [
+              {'collectionId': 'food_images'}
+            ],
+            'where': {
+              'fieldFilter': {
+                'field': {'fieldPath': 'user_id'},
+                'op': 'EQUAL',
+                'value': {'stringValue': uid}
+              }
+            }
+          }
+        });
+        final docs = [
+          for (final row in (r['list'] as List? ?? []))
+            if ((row as Map)['document'] != null) row['document'] as Map<String, dynamic>
+        ];
+        // Photo files are fetched together; the food check runs one at a time,
+        // since ML Kit fails when several checks run at once.
+        final files = await Future.wait(docs.map((doc) async {
+          final id = (doc['name'] as String).split('/').last;
+          try {
+            return (await _get('food_image_files/$id'))?['data'] as Uint8List?;
+          } on Object {
+            return null;
+          }
+        }));
+        final list = <Upload?>[];
+        for (var i = 0; i < docs.length; i++) {
+          final bytes = files[i];
+          if (bytes == null) continue;
+          final f = _fields(docs[i]);
+          final id = (docs[i]['name'] as String).split('/').last;
+          var isFood = f['is_food'] as bool? ?? _checked[id];
+          if (isFood == null) {
+            // Photos uploaded before the food check are checked now.
+            try {
+              final tmp = File('${Directory.systemTemp.path}/check-$id.jpg');
+              await tmp.writeAsBytes(bytes);
+              isFood = await detectFood(tmp.path);
+              unawaited(tmp.delete());
+            } on Object {
+              isFood = false;
+            }
+            _checked[id] = isFood;
+          }
+          list.add(Upload(f['captured_at'] as DateTime? ?? DateTime.now(), bytes, isFood));
+        }
+        return cachedUploads = list.whereType<Upload>().toList()..sort((a, b) => b.at.compareTo(a.at));
+      });
+
+  Future<Account> account() => _run(() async {
+        final d = await _get('users/$uid') ?? {};
+        final n = d['name'] as String? ?? name ?? '';
+        return cachedAccount = Account(n, _email ?? d['email'] as String? ?? '', d['photo_path'] != null);
+      });
+
+  /// Changing the email or the password needs [currentPassword]. A new email
+  /// takes effect after the link Firebase sends to it is opened.
+  Future<Account> updateAccount(String newName, String email, {String currentPassword = '', String newPassword = ''}) =>
+      _run(() async {
+        final n = newName.trim(), e = email.trim().toLowerCase();
+        final fields = <String, String>{};
+        if (n.isEmpty || n.length > 100) fields['name'] = 'Enter your name.';
+        if (e.length > 254 || !_emailPattern.hasMatch(e)) fields['email'] = 'Enter a valid email address.';
+        if (newPassword.isNotEmpty && (newPassword.length < 8 || newPassword.length > 128)) {
+          fields['new_password'] = 'Password must be 8 to 128 characters.';
+        }
+        final emailChanged = e != _email;
+        if ((emailChanged || newPassword.isNotEmpty) && currentPassword.isEmpty) {
+          fields['current_password'] = 'Enter your current password to change email or password.';
+        }
+        if (fields.isNotEmpty) throw ApiException('Please correct the highlighted fields.', fields: fields);
+        if (emailChanged || newPassword.isNotEmpty) {
+          try {
+            _setTokens(await _authCall(
+                'signInWithPassword', {'email': _email, 'password': currentPassword, 'returnSecureToken': true}));
+          } on _ServerError catch (x) {
+            if (x.message.startsWith('INVALID_LOGIN_CREDENTIALS') || x.message.startsWith('INVALID_PASSWORD')) {
+              throw ApiException('Please correct the highlighted fields.',
+                  fields: {'current_password': 'Current password is incorrect.'});
+            }
+            rethrow;
+          }
+          if (newPassword.isNotEmpty) {
+            _setTokens(await _authCall('update', {'idToken': _idToken, 'password': newPassword, 'returnSecureToken': true}));
+          }
+          if (emailChanged) {
+            await _authCall('sendOobCode', {'requestType': 'VERIFY_AND_CHANGE_EMAIL', 'idToken': _idToken, 'newEmail': e});
+          }
+        }
+        await _authCall('update', {'idToken': await _token(), 'displayName': n, 'returnSecureToken': false});
+        await _write([('users/$uid', {'name': n}, merge: true, serverTime: <String>[])]);
+        name = n;
+        await _saveSession();
+        final has = (await _get('users/$uid'))?['photo_path'] != null;
+        return cachedAccount = Account(n, _email ?? e, has);
+      });
+
+  Future<Account> setPhoto(File file) => _run(() async {
+        final data = await FlutterImageCompress.compressWithFile(file.path, minWidth: 400, minHeight: 400, quality: 80);
+        if (data == null) throw ApiException('Upload a JPEG or PNG photo.');
+        await _write([
+          ('user_photos/$uid', {'user_id': uid, 'data': data}, merge: false, serverTime: <String>[]),
+          ('users/$uid', {'photo_path': 'user_photos/$uid'}, merge: true, serverTime: <String>[]),
+        ]);
+        cachedPhoto = data;
+        return account();
+      });
+
+  /// The profile photo's bytes, or null when there is none.
+  Future<Uint8List?> photo() async {
+    try {
+      return cachedPhoto = await _run(() async => (await _get('user_photos/$uid'))?['data'] as Uint8List?);
+    } on Object {
+      return cachedPhoto;
+    }
+  }
+}
+
+class _ServerError implements Exception {
+  _ServerError(this.status, this.message);
+
+  final int status;
+  final String message;
 }

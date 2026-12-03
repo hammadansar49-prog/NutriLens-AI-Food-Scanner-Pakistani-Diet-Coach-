@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
+import { accountService } from './account.js';
 import { authService } from './auth.js';
 import { connect } from './db.js';
 import { ApiError } from './errors.js';
@@ -21,6 +22,7 @@ const db = connect(FIREBASE_PROJECT_ID);
 const auth = authService(db, TOKEN_SECRET, FIREBASE_WEB_API_KEY);
 const profiles = profileService(db);
 const images = imageService(db, UPLOAD_DIR);
+const account = accountService(db, UPLOAD_DIR, auth.verifyPassword);
 
 const routes = {
   'POST /api/auth/register': { run: async (r) => [201, await auth.register(await body(r))] },
@@ -29,6 +31,10 @@ const routes = {
   'POST /api/auth/logout': { secure: true, run: async (_, s) => (auth.logout(s), [204]) },
   'GET /api/profile': { secure: true, run: async (_, s) => [200, await profiles.get(s.sub)] },
   'PUT /api/profile': { secure: true, run: async (r, s) => [200, await profiles.save(s.sub, await body(r))] },
+  'GET /api/account': { secure: true, run: async (_, s) => [200, await account.get(s.sub)] },
+  'PUT /api/account': { secure: true, run: async (r, s) => [200, await account.update(s.sub, await body(r))] },
+  'PUT /api/account/photo': { secure: true, run: async (r, s) => [200, await account.setPhoto(s.sub, await raw(r, MAX_IMAGE_BYTES))] },
+  'GET /api/account/photo': { secure: true, run: async (_, s) => [200, await account.photo(s.sub)] },
   'POST /api/images': { secure: true, run: async (r, s) => [201, await images.upload(s.sub, await raw(r, MAX_IMAGE_BYTES))] },
 };
 
@@ -66,6 +72,10 @@ async function handle(req, res) {
     if (!known) console.error(e);
     status = known ? e.status : 500;
     data = { error: known ? e.message : 'Something went wrong. Please try again.', fields: known ? e.fields : undefined };
+  }
+  if (Buffer.isBuffer(data?.data)) {
+    res.writeHead(status, { 'Content-Type': data.type, 'Cache-Control': 'no-store' });
+    return res.end(data.data);
   }
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(data && JSON.stringify(data));

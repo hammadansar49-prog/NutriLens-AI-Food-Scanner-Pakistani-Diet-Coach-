@@ -5,7 +5,7 @@ import '../ui.dart';
 import 'profile_screen.dart';
 import 'sign_up_screen.dart';
 
-/// UC-02 (Figure 4.2a, Version 2 design).
+/// UC-02 (Figure 4.2a).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.api});
 
@@ -18,7 +18,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _busy = false;
+  bool _busy = false, _shown = false;
   String? _error;
 
   @override
@@ -65,121 +65,94 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: CustomScrollView(slivers: [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const _Hero(),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(28, 26, 28, 18),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  SlideIn(
-                    order: 1,
-                    child: LabeledField(
-                      label: 'Email',
-                      child: TextField(
-                        key: const Key('email'),
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        autocorrect: false,
-                        textInputAction: TextInputAction.next,
-                        style: body(18, weight: 500),
-                        decoration: fieldDecoration(null, hint: 'user@example.com'),
+      body: GlowBackground(
+        child: SafeArea(
+          child: CustomScrollView(slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const SizedBox(height: 270, child: Center(child: FoodPhoto(size: 220))),
+                Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    padding: const EdgeInsets.fromLTRB(20, 28, 20, 14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xC0FFFFFF),
+                      borderRadius: BorderRadius.circular(32),
+                      border: Border.all(color: const Color(0xE6FFFFFF)),
+                      boxShadow: const [BoxShadow(color: Color(0x0F111114), blurRadius: 40, offset: Offset(0, -10))],
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      SlideIn(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Welcome back', style: display(30)),
+                          const SizedBox(height: 6),
+                          Text('Log in to keep tracking your meals.', style: body(15, color: muted)),
+                        ]),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  SlideIn(
-                    order: 2,
-                    child: LabeledField(
-                      label: 'Password',
-                      child: TextField(
-                        key: const Key('password'),
-                        controller: _password,
-                        obscureText: true,
-                        onSubmitted: (_) => _busy ? null : _logIn(),
-                        style: body(18, weight: 500),
-                        decoration: fieldDecoration(null, hint: 'Password'),
+                      const SizedBox(height: 22),
+                      SlideIn(
+                        order: 1,
+                        child: LabeledField(
+                          label: 'Email',
+                          child: TextField(
+                            key: const Key('email'),
+                            controller: _email,
+                            keyboardType: TextInputType.emailAddress,
+                            autocorrect: false,
+                            textInputAction: TextInputAction.next,
+                            style: body(16, weight: 600),
+                            decoration: fieldDecoration(null, hint: 'user@example.com', icon: Icons.mail_outline),
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 16),
+                      SlideIn(
+                        order: 2,
+                        child: LabeledField(
+                          label: 'Password',
+                          child: TextField(
+                            key: const Key('password'),
+                            controller: _password,
+                            obscureText: !_shown,
+                            onSubmitted: (_) => _busy ? null : _logIn(),
+                            style: body(16, weight: 600),
+                            decoration: fieldDecoration(null,
+                                hint: 'Password',
+                                icon: Icons.lock_outline,
+                                suffix: passwordToggle(_shown, () => setState(() => _shown = !_shown))),
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _busy ? null : _resetPassword,
+                          child: Text('Forgot password?', style: body(14, color: greenText, weight: 700)),
+                        ),
+                      ),
+                      if (_error != null) ErrorLine(_error!),
+                      const SizedBox(height: 10),
+                      SlideIn(order: 3, child: PillButton(label: 'Log In', onPressed: _logIn, busy: _busy)),
+                      const Spacer(),
+                      const SizedBox(height: 12),
+                      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text('New to NutriLens?', style: body(14, color: muted)),
+                        TextButton(
+                          key: const Key('toSignUp'),
+                          onPressed: () => Navigator.of(context)
+                              .push(MaterialPageRoute<void>(builder: (_) => SignUpScreen(api: widget.api))),
+                          child: Text('Sign Up', style: body(14, weight: 800)),
+                        ),
+                      ]),
+                    ]),
                   ),
-                  if (_error != null) ErrorLine(_error!),
-                  const SizedBox(height: 26),
-                  SweepButton(label: 'Log In', onPressed: _logIn, busy: _busy),
-                  const Spacer(),
-                  Wrap(alignment: WrapAlignment.spaceBetween, children: [
-                    TextButton(
-                      onPressed: _busy ? null : _resetPassword,
-                      child: Text('Forgot password?', style: body(15, weight: 600).copyWith(decoration: TextDecoration.underline)),
-                    ),
-                    TextButton(
-                      key: const Key('toSignUp'),
-                      onPressed: () => Navigator.of(context)
-                          .push(MaterialPageRoute<void>(builder: (_) => SignUpScreen(api: widget.api))),
-                      child: Text('Sign Up', style: body(15, color: chilliText, weight: 700)),
-                    ),
-                  ]),
-                ]),
-              ),
+                ),
+              ]),
             ),
           ]),
         ),
-      ]),
-    );
-  }
-}
-
-class _Hero extends StatefulWidget {
-  const _Hero();
-
-  @override
-  State<_Hero> createState() => _HeroState();
-}
-
-class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
-  late final _spin = AnimationController(vsync: this, duration: const Duration(seconds: 60));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    MediaQuery.disableAnimationsOf(context) ? _spin.stop() : _spin.repeat();
-  }
-
-  @override
-  void dispose() {
-    _spin.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 388,
-      clipBehavior: Clip.hardEdge,
-      decoration: const BoxDecoration(gradient: heroGradient),
-      child: Stack(children: [
-        const Positioned(
-          right: -120,
-          top: -70,
-          child: SizedBox.square(dimension: 350, child: DecoratedBox(decoration: BoxDecoration(color: haldi, shape: BoxShape.circle))),
-        ),
-        Positioned(
-          right: -84,
-          top: -34,
-          child: RotationTransition(
-            turns: _spin,
-            child: Image.asset('assets/plate.png', width: 290, height: 290, excludeFromSemantics: true),
-          ),
-        ),
-        Positioned(left: 26, bottom: 88, child: SlideIn(child: Text('Nutri\nLens', style: display(60).copyWith(height: .95)))),
-        Positioned(
-          left: 28,
-          bottom: 26,
-          child: SlideIn(order: 1, child: Text('AI Food Scanner and\nPakistani Diet Coach', style: body(17, color: Colors.white))),
-        ),
-      ]),
+      ),
     );
   }
 }

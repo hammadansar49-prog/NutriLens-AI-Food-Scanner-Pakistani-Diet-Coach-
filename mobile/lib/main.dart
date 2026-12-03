@@ -1,14 +1,21 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'ui.dart';
 
-/// Pass the backend address with --dart-define=API_URL=https://host:port
-const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://127.0.0.1:3000');
-
-void main() => runApp(NutriLensApp(api: Api(apiUrl)));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Only reads the project settings from google-services.json.
+  await Firebase.initializeApp();
+  final api = Api();
+  await api.restore();
+  runApp(NutriLensApp(api: api));
+}
 
 class NutriLensApp extends StatelessWidget {
   const NutriLensApp({super.key, required this.api});
@@ -20,12 +27,17 @@ class NutriLensApp extends StatelessWidget {
         title: 'NutriLens',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: pine, primary: pine, error: chilli),
-          fontFamily: 'Hanken Grotesk',
-          scaffoldBackgroundColor: Colors.white,
+          colorScheme: ColorScheme.fromSeed(seedColor: green, primary: green, error: errorText),
+          fontFamily: 'Plus Jakarta Sans',
+          scaffoldBackgroundColor: page,
         ),
-        // Every screen starts with a dark header, so the status bar icons are light.
-        builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: child!),
-        home: LoginScreen(api: api),
+        // Screens are light, so the status bar icons are dark.
+        builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.dark, child: child!),
+        // Firebase keeps the login, so a signed-in user opens Home.
+        home: api.signedIn
+            ? HomeScreen(api: api)
+            : api.onboarded
+                ? LoginScreen(api: api)
+                : OnboardingScreen(api: api),
       );
 }

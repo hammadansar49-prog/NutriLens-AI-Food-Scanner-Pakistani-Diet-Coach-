@@ -51,8 +51,19 @@ export function authService(db, secret, apiKey) {
     return session;
   }
 
+  async function verifyPassword(email, password) {
+    try {
+      await identity('signInWithPassword', apiKey, { email, password, returnSecureToken: true });
+      return true;
+    } catch (e) {
+      if (WRONG_LOGIN.includes(e.code)) return false;
+      throw e;
+    }
+  }
+
   return {
     authenticate,
+    verifyPassword,
 
     // UC-01
     async register(input) {

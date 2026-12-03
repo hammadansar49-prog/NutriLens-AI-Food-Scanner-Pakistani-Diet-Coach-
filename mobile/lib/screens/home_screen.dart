@@ -1,13 +1,15 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../ui.dart';
+import 'account_screen.dart';
 import 'profile_screen.dart';
 import 'scan_screen.dart';
 
-/// UC-02, step 3 (Figure 4.3a, Version 2 design).
+/// UC-02, step 3: the home dashboard.
 ///
 /// Meal logging (UC-08) belongs to a later stage, so nothing has been logged
 /// and the totals are zero. The document gives no macronutrient targets.
@@ -23,11 +25,44 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   num? _target;
   String? _error;
+  Uint8List? _photo;
+  List<Upload> _uploads = [];
+  late DateTime _day = _dateOnly(DateTime.now());
+
+  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
   @override
   void initState() {
     super.initState();
+    // Shown at once from memory, then refreshed.
+    final api = widget.api;
+    _target = api.cachedProfile?.dailyCalorieTarget;
+    _photo = api.cachedPhoto;
+    _uploads = api.cachedUploads ?? [];
     _load();
+    _loadPhoto();
+    _loadUploads();
+  }
+
+  Future<void> _loadUploads() async {
+    try {
+      final u = await widget.api.uploads();
+      if (mounted) setState(() => _uploads = u);
+    } on Object {
+      // The list stays as it was; the rest of Home still works.
+    }
+  }
+
+  Future<void> _loadPhoto() async {
+    final p = await widget.api.photo();
+    if (mounted) setState(() => _photo = p);
+  }
+
+  Future<void> _openAccount() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AccountScreen(api: widget.api)));
+    if (!mounted) return;
+    setState(() {});
+    _loadPhoto();
   }
 
   Future<void> _load() async {
@@ -35,7 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final p = await widget.api.profile();
       if (!mounted) return;
-      if (p == null) return _openProfile();
+      if (p == null) return _openProfile(replace: true);
       setState(() => _target = p.dailyCalorieTarget);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -44,185 +79,373 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _openProfile() => Navigator.of(context)
-      .pushReplacement(MaterialPageRoute<void>(builder: (_) => ProfileScreen(api: widget.api)));
+  void _openProfile({bool replace = false}) {
+    final route = MaterialPageRoute<void>(builder: (_) => ProfileScreen(api: widget.api));
+    replace ? Navigator.of(context).pushReplacement(route) : Navigator.of(context).push(route);
+  }
 
-  void _openScan() =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ScanScreen(api: widget.api)));
+  Future<void> _openScan() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ScanScreen(api: widget.api)));
+    if (mounted) _loadUploads();
+  }
 
-  String _n(num v) => v.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+  List<Upload> get _dayUploads => _uploads.where((u) => _dateOnly(u.at) == _day).toList();
 
-  Widget _macro(String name) => Expanded(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(13, 14, 13, 16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name, style: body(14, color: Colors.white, weight: 600)),
-            const SizedBox(height: 6),
-            Text('0 g', style: display(21)),
+  String _time(DateTime t) {
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    return '$h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  Widget _uploadCard(Upload u) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: CardBox(
+          padding: const EdgeInsets.all(14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Image.memory(u.bytes, width: 76, height: 76, fit: BoxFit.cover, gaplessPlayback: true),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(u.isFood ? Icons.check_circle_rounded : Icons.no_food_outlined,
+                      color: u.isFood ? green : errorText, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(
+                      child: Text(u.isFood ? 'Food detected' : 'Food not recognised',
+                          style: body(15, weight: 800, color: u.isFood ? ink : errorText))),
+                  Text(_time(u.at), style: body(12, color: muted, weight: 700)),
+                ]),
+                const SizedBox(height: 6),
+                Text(
+                    u.isFood
+                        ? 'Naming the dish and its calories come in the next stage.'
+                        : 'This photo has no food in it. NutriLens can only detect food.',
+                    style: body(13, color: muted, weight: 600).copyWith(height: 1.4)),
+              ]),
+            ),
           ]),
         ),
       );
 
-  Widget _summary(num target) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text("Today's Summary", style: body(17, color: const Color(0xFFCBE5D6), weight: 600)),
-        const SizedBox(height: 18),
-        Row(children: [
-          SizedBox.square(
-            dimension: 190,
-            child: CustomPaint(
-              painter: const _DialPainter(),
-              child: Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('0', style: display(40)),
-                  const SizedBox(height: 6),
-                  Text('of ${_n(target)} kcal', style: body(14, color: Colors.white)),
-                ]),
-              ),
+  String _mealsTitle() {
+    final today = _dateOnly(DateTime.now());
+    if (_day == today) return "Today's meals";
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return 'Meals on ${_day.day} ${months[_day.month - 1]}';
+  }
+
+  static String _n(num v) => v.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+
+  Widget _header() {
+    final name = widget.api.name;
+    return Row(children: [
+      Semantics(
+        button: true,
+        label: 'My account',
+        child: GestureDetector(
+          onTap: _openAccount,
+          child: Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(colors: [Color(0xFFC9F2D8), Color(0xFF5FCF8E)]),
+              image: _photo == null ? null : DecorationImage(image: MemoryImage(_photo!), fit: BoxFit.cover),
             ),
+            alignment: Alignment.center,
+            child: _photo != null ? null : Text((name == null || name.isEmpty ? 'N' : name[0]).toUpperCase(),
+                style: body(17, color: Colors.white, weight: 800)),
           ),
-          const SizedBox(width: 20),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Remaining', style: body(14, color: Colors.white)),
-              FittedBox(child: Text(_n(target), style: display(36, color: haldi).copyWith(height: 1.15))),
-              Text('kcal', style: body(14, color: Colors.white)),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 14),
-                child: ColoredBox(color: Color(0x66FFFFFF), child: SizedBox(height: 1, width: double.infinity)),
-              ),
-              Text('Meals logged', style: body(14, color: Colors.white)),
-              Text('0', style: display(28).copyWith(height: 1.2)),
-            ]),
-          ),
-        ]),
-        const SizedBox(height: 22),
-        DecoratedBox(
-          decoration: BoxDecoration(color: const Color(0x12FFFFFF), borderRadius: BorderRadius.circular(10)),
-          child: Row(children: [_macro('Protein'), _macro('Carbs'), _macro('Fat')]),
         ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name == null || name.isEmpty ? 'Hi there' : 'Hi, ${name.split(' ').first}', style: body(18, weight: 800)),
+          Text("Let's eat well today", style: body(13, color: muted, weight: 600)),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _week() {
+    final now = DateTime.now();
+    final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return Row(children: [
+      for (var k = 0; k < 7; k++)
+        Expanded(
+          child: Builder(builder: (_) {
+            final d = monday.add(Duration(days: k));
+            final today = d == _dateOnly(now);
+            final on = d == _day;
+            return Semantics(
+              button: true,
+              selected: on,
+              label: '${names[k]} ${d.day}${today ? ', today' : ''}',
+              child: GestureDetector(
+                onTap: () => setState(() => _day = d),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOut,
+                  height: 58,
+                  margin: EdgeInsets.only(right: k == 6 ? 0 : 8),
+                  decoration: BoxDecoration(
+                    gradient: on ? accentGradient : null,
+                    color: on ? null : const Color(0xCCFFFFFF),
+                    borderRadius: BorderRadius.circular(18),
+                    border: today && !on ? Border.all(color: green, width: 1.5) : null,
+                    boxShadow: on ? [BoxShadow(color: green.withValues(alpha: .35), blurRadius: 18, offset: const Offset(0, 8))] : null,
+                  ),
+                  child: ExcludeSemantics(
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text(names[k], style: body(11, color: on ? Colors.white : muted, weight: 700)),
+                      const SizedBox(height: 2),
+                      Text('${d.day}', style: body(15, color: on ? Colors.white : (today ? greenText : ink), weight: 800)),
+                    ]),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+    ]);
+  }
+
+  Widget _stat(String label, num value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: body(12, color: muted, weight: 700)),
+        Text.rich(TextSpan(children: [
+          TextSpan(text: _n(value), style: body(20, weight: 800)),
+          TextSpan(text: ' kcal', style: body(13, color: muted, weight: 600)),
+        ])),
       ]);
 
-  Widget _nav(IconData icon, String label, {VoidCallback? tap, bool current = false, bool scan = false}) => Expanded(
-        child: Semantics(
-          button: true,
-          selected: current,
-          child: Material(
-            color: scan ? haldi : Colors.white,
-            child: InkWell(
-              key: Key('nav-$label'),
-              onTap: tap,
-              child: Stack(alignment: Alignment.center, children: [
-                if (current)
-                  const Positioned(top: 0, left: 24, right: 24, child: ColoredBox(color: chilli, child: SizedBox(height: 5))),
-                Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, color: ink),
-                  const SizedBox(height: 5),
-                  Text(label, style: body(13, weight: 600)),
-                ]),
+  Widget _macro(String name, Color color) => Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name, style: body(12, color: muted, weight: 700)),
+          const SizedBox(height: 7),
+          Container(
+            height: 6,
+            decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(3)),
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: .06,
+              child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text('0 g', style: body(15, weight: 800)),
+        ]),
+      );
+
+  Widget _summary(num target) => CardBox(
+        padding: const EdgeInsets.all(20),
+        child: Column(children: [
+          Row(children: [
+            SizedBox.square(
+              dimension: 140,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 0),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutCubic,
+                builder: (_, eaten, _) => CustomPaint(
+                  painter: _RingPainter(eaten),
+                  child: Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      FittedBox(child: Text(_n(target), style: display(30))),
+                      Text('kcal left', style: body(12, color: muted, weight: 700)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _stat('Eaten', 0),
+                const SizedBox(height: 12),
+                _stat('Daily target', target),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          const Divider(height: 1, color: soft),
+          const SizedBox(height: 16),
+          Row(children: [
+            _macro('Protein', green),
+            const SizedBox(width: 14),
+            _macro('Carbs', const Color(0xFFF5B23C)),
+            const SizedBox(width: 14),
+            _macro('Fat', const Color(0xFF8B7CF6)),
+          ]),
+        ]),
+      );
+
+  Widget _emptyMeals() => Semantics(
+        button: true,
+        label: 'No meals logged yet. Scan your plate to start.',
+        child: GestureDetector(
+          onTap: _openScan,
+          child: CardBox(
+            padding: const EdgeInsets.all(16),
+            child: ExcludeSemantics(
+              child: Row(children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Image.asset('assets/photos/hands.png', width: 64, height: 64, fit: BoxFit.cover),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('No meals logged yet', style: body(15, weight: 800)),
+                    const SizedBox(height: 3),
+                    Text('Scan your plate to start', style: body(13, color: muted, weight: 600)),
+                  ]),
+                ),
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: const BoxDecoration(color: ink, shape: BoxShape.circle),
+                  child: const Icon(Icons.north_east, color: Colors.white, size: 18),
+                ),
               ]),
             ),
           ),
         ),
+      );
+
+  Widget _nav() => Container(
+        height: 70,
+        margin: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+        decoration: BoxDecoration(
+          color: const Color(0xEBFFFFFF),
+          borderRadius: BorderRadius.circular(35),
+          boxShadow: const [BoxShadow(color: Color(0x1F111114), blurRadius: 34, offset: Offset(0, 14))],
+        ),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+          Tooltip(
+            message: 'Home',
+            child: Container(
+              key: const Key('nav-Home'),
+              width: 48,
+              height: 48,
+              decoration: const BoxDecoration(color: peach, shape: BoxShape.circle),
+              child: const Icon(Icons.home_rounded, color: greenText),
+            ),
+          ),
+          Semantics(
+            button: true,
+            label: 'Scan',
+            child: GestureDetector(
+              key: const Key('nav-Scan'),
+              onTap: _openScan,
+              child: Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: accentGradient,
+                  boxShadow: [BoxShadow(color: green.withValues(alpha: .4), blurRadius: 20, offset: const Offset(0, 8))],
+                ),
+                child: const Icon(Icons.center_focus_strong_outlined, color: Colors.white, size: 28),
+              ),
+            ),
+          ),
+          IconButton(
+            key: const Key('nav-Profile'),
+            tooltip: 'Profile',
+            onPressed: _openProfile,
+            icon: const Icon(Icons.person_outline_rounded, color: muted),
+          ),
+        ]),
       );
 
   @override
   Widget build(BuildContext context) {
     final target = _target;
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Column(children: [
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Container(
-                decoration: const BoxDecoration(gradient: heroGradient),
-                child: SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(26, 28, 26, 24),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Text('NutriLens', style: display(26)),
-                      const SizedBox(height: 10),
-                      if (target != null)
-                        SlideIn(child: _summary(target))
-                      else
-                        SizedBox(
-                          height: 300,
-                          child: Center(
-                            child: _error == null
-                                ? const CircularProgressIndicator(color: haldi)
-                                : Column(mainAxisSize: MainAxisSize.min, children: [
-                                    Text(_error!, textAlign: TextAlign.center, style: body(16, color: Colors.white)),
-                                    const SizedBox(height: 18),
-                                    SweepButton(
-                                      label: 'Try again',
-                                      icon: Icons.refresh,
-                                      onPressed: _load,
-                                      background: haldi,
-                                      foreground: ink,
-                                      sweep: Colors.white,
-                                    ),
-                                  ]),
+      body: GlowBackground(
+        child: SafeArea(
+          bottom: false,
+          child: Stack(children: [
+            // Header, week and summary stay fixed; only the meals list scrolls.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SlideIn(child: _header()),
+                const SizedBox(height: 16),
+                SlideIn(order: 1, child: _week()),
+                const SizedBox(height: 16),
+                if (target != null)
+                  SlideIn(order: 2, child: _summary(target))
+                else
+                  SizedBox(
+                    height: 240,
+                    child: Center(
+                      child: _error == null
+                          ? const CircularProgressIndicator(color: green)
+                          : Column(mainAxisSize: MainAxisSize.min, children: [
+                              Text(_error!, textAlign: TextAlign.center, style: body(15, color: muted, weight: 600)),
+                              const SizedBox(height: 16),
+                              SizedBox(width: 180, child: PillButton(label: 'Try again', icon: Icons.refresh, onPressed: _load)),
+                            ]),
+                    ),
+                  ),
+                const SizedBox(height: 18),
+                SlideIn(
+                  order: 3,
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Expanded(child: Text(_mealsTitle(), style: body(18, weight: 800))),
+                    Text(_dayUploads.isEmpty ? '0 logged' : '${_dayUploads.length} uploaded',
+                        style: body(13, color: muted, weight: 700)),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: SlideIn(
+                    order: 4,
+                    child: _dayUploads.isEmpty
+                        ? Align(alignment: Alignment.topCenter, child: _emptyMeals())
+                        : ListView(
+                            padding: const EdgeInsets.only(bottom: 110),
+                            children: [for (final u in _dayUploads) _uploadCard(u)],
                           ),
-                        ),
-                    ]),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(26, 24, 26, 24),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text("Today's Meals", style: display(23, color: ink)),
-                  const SizedBox(height: 12),
-                  Text('No meals logged yet.', style: body(16, color: muted)),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-        DecoratedBox(
-          decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: ink, width: 2))),
-          child: SafeArea(
-            top: false,
-            child: SizedBox(
-              height: 80,
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                _nav(Icons.home_outlined, 'Home', current: true),
-                _nav(Icons.crop_free, 'Scan', tap: _openScan, scan: true),
-                _nav(Icons.person_outline, 'Profile', tap: _openProfile),
               ]),
             ),
-          ),
+            Align(alignment: Alignment.bottomCenter, child: SafeArea(top: false, child: _nav())),
+          ]),
         ),
-      ]),
+      ),
     );
   }
 }
 
-class _DialPainter extends CustomPainter {
-  const _DialPainter();
+/// The calorie ring: grey track with the eaten share in green.
+class _RingPainter extends CustomPainter {
+  const _RingPainter(this.share);
+
+  final double share;
 
   @override
   void paint(Canvas canvas, Size s) {
-    final c = s.center(Offset.zero);
-    final r = s.shortestSide / 2;
-    final tick = Paint()
-      ..color = const Color(0x806FBF95)
-      ..strokeWidth = 1.5;
-    for (var i = 0; i < 72; i++) {
-      final d = Offset.fromDirection(i * math.pi / 36);
-      canvas.drawLine(c + d * (r - 5), c + d * r, tick);
-    }
-    canvas.drawCircle(
-      c,
-      r - 20,
-      Paint()
-        ..color = const Color(0x24FFFFFF)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 18,
-    );
+    final rect = Rect.fromCircle(center: s.center(Offset.zero), radius: s.shortestSide / 2 - 7);
+    canvas.drawArc(rect, 0, 2 * math.pi, false,
+        Paint()
+          ..color = soft
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 14);
+    canvas.drawArc(rect, -math.pi / 2, math.max(.04, share) * 2 * math.pi, false,
+        Paint()
+          ..shader = accentGradient.createShader(rect)
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 14);
   }
 
   @override
-  bool shouldRepaint(_DialPainter old) => false;
+  bool shouldRepaint(_RingPainter old) => old.share != share;
 }

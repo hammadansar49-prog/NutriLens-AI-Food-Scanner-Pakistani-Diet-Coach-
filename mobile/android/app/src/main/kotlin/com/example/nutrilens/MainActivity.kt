@@ -22,5 +22,9 @@ class MainActivity : FlutterActivity() {
             else @Suppress("DEPRECATION") vibrator.vibrate(12)
             result.success(null)
         }
+        // The app's private folder, where the login session is saved.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutrilens/storage").setMethodCallHandler { _, result ->
+            result.success(filesDir.absolutePath)
+        }
     }
 }

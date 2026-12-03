@@ -4,42 +4,36 @@ import 'api.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 
-// Version 2 design tokens.
-const pine = Color(0xFF0E4B33);
-const haldi = Color(0xFFF4B41A);
-const chilli = Color(0xFFC93A2B);
-const chilliText = Color(0xFFB02E20);
-const ink = Color(0xFF16211B);
-const muted = Color(0xFF4B5A51);
-const line = Color(0xFF8A988F);
+// Design tokens ("Better Colors" design).
+const ink = Color(0xFF111114);
+const muted = Color(0xFF6E6E76);
+const page = Color(0xFFF6F5F3);
+const soft = Color(0xFFF1EFEC);
+const line = Color(0xFFE6E3DF);
+const peach = Color(0xFFE6F7EC);
+const green = Color(0xFF1FA463);
+const greenLight = Color(0xFF6EDB9A);
+const greenText = Color(0xFF13804A);
+const errorText = Color(0xFFC0362C);
 
-const heroGradient = RadialGradient(
-  center: Alignment(-0.84, -1),
-  radius: 1.5,
-  colors: [Color(0xFF1E9463), Color(0xFF0E5237), Color(0xFF06190F), Color(0xFF020503)],
-  stops: [0, .34, .72, 1],
-);
-const headerGradient = LinearGradient(
-  colors: [Color(0xFF1E9463), Color(0xFF13704A), Color(0xFF0E5237), Color(0xFF06190F), Color(0xFF020503)],
-  stops: [0, .22, .42, .8, 1],
+const accentGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [greenLight, green],
 );
 
-TextStyle display(double size, {Color color = Colors.white}) => TextStyle(
-      fontFamily: 'Bricolage Grotesque',
-      fontVariations: const [FontVariation('wght', 700)],
-      fontWeight: FontWeight.w700,
-      fontSize: size,
-      height: 1,
-      letterSpacing: -size * .02,
-      color: color,
-    );
+const cardShadow = [BoxShadow(color: Color(0x0F111114), blurRadius: 30, offset: Offset(0, 10))];
 
-TextStyle body(double size, {Color color = ink, int weight = 400}) => TextStyle(
-      fontFamily: 'Hanken Grotesk',
+TextStyle body(double size, {Color color = ink, int weight = 500}) => TextStyle(
+      fontFamily: 'Plus Jakarta Sans',
       fontVariations: [FontVariation('wght', weight.toDouble())],
+      fontWeight: FontWeight.values[(weight ~/ 100 - 1).clamp(0, 8)],
       fontSize: size,
       color: color,
     );
+
+TextStyle display(double size, {Color color = ink}) =>
+    body(size, color: color, weight: 800).copyWith(height: 1.1, letterSpacing: -size * .02);
 
 /// Ends the session and shows the login screen.
 void showLogin(BuildContext context, Api api) => Navigator.of(context)
@@ -51,9 +45,66 @@ void showHome(BuildContext context, Api api) => Navigator.of(context)
 
 void showMessage(BuildContext context, String text) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(text, style: body(15, color: Colors.white))));
+  ..showSnackBar(SnackBar(
+    behavior: SnackBarBehavior.floating,
+    backgroundColor: ink,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    content: Text(text, style: body(15, color: Colors.white, weight: 600)),
+  ));
 
-/// Entrance: the child slides up into place.
+/// The page background: warm light with a soft peach glow at the top right.
+class GlowBackground extends StatelessWidget {
+  const GlowBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: const BoxDecoration(color: page),
+        child: Stack(children: [
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(1, -1.05),
+                  radius: 1.1,
+                  colors: [Color(0x738BE0AE), Color(0x008BE0AE)],
+                ),
+              ),
+            ),
+          ),
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(-1.2, -.4),
+                  radius: .9,
+                  colors: [Color(0x59C9F2D8), Color(0x00C9F2D8)],
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(child: child),
+        ]),
+      );
+}
+
+/// Text painted with the green gradient.
+class GradientText extends StatelessWidget {
+  const GradientText(this.text, {super.key, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (r) => accentGradient.createShader(r),
+        child: Text(text, style: style),
+      );
+}
+
+/// Entrance: the child fades and slides up into place.
 class SlideIn extends StatelessWidget {
   const SlideIn({super.key, required this.child, this.order = 0});
 
@@ -64,43 +115,36 @@ class SlideIn extends StatelessWidget {
   Widget build(BuildContext context) {
     if (MediaQuery.disableAnimationsOf(context)) return child;
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 22, end: 0),
-      duration: Duration(milliseconds: 600 + order * 80),
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 550 + order * 70),
       curve: Curves.easeOutCubic,
-      builder: (_, dy, child) => Transform.translate(offset: Offset(0, dy), child: child),
+      builder: (_, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, 18 * (1 - t)), child: child),
+      ),
       child: child,
     );
   }
 }
 
-/// The V2 button: a colour sweeps in from the left and the icon slides.
-class SweepButton extends StatefulWidget {
-  const SweepButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.icon = Icons.arrow_forward,
-    this.background = pine,
-    this.foreground = Colors.white,
-    this.sweep = haldi,
-    this.sweepForeground = ink,
-    this.border,
-    this.busy = false,
-  });
+/// A slow turn, used for the food photo.
+class SlowSpin extends StatefulWidget {
+  const SlowSpin({super.key, required this.child});
 
-  final String label;
-  final VoidCallback? onPressed;
-  final IconData? icon;
-  final Color background, foreground, sweep, sweepForeground;
-  final Color? border;
-  final bool busy;
+  final Widget child;
 
   @override
-  State<SweepButton> createState() => _SweepButtonState();
+  State<SlowSpin> createState() => _SlowSpinState();
 }
 
-class _SweepButtonState extends State<SweepButton> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
+class _SlowSpinState extends State<SlowSpin> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 70));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    MediaQuery.disableAnimationsOf(context) ? _c.stop() : _c.repeat();
+  }
 
   @override
   void dispose() {
@@ -108,68 +152,203 @@ class _SweepButtonState extends State<SweepButton> with SingleTickerProviderStat
     super.dispose();
   }
 
-  void _set(bool on) => on ? _c.forward() : _c.reverse();
+  @override
+  Widget build(BuildContext context) => RotationTransition(turns: _c, child: widget.child);
+}
+
+/// A round food photo with a soft shadow.
+class FoodPhoto extends StatelessWidget {
+  const FoodPhoto({super.key, required this.size, this.asset = 'assets/photos/bowl.webp'});
+
+  final double size;
+  final String asset;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [BoxShadow(color: Color(0x470A4A2A), blurRadius: 60, offset: Offset(0, 30))],
+        ),
+        child: ClipOval(
+          child: SlowSpin(
+            child: Transform.scale(scale: 1.14, child: Image.asset(asset, fit: BoxFit.cover, excludeFromSemantics: true)),
+          ),
+        ),
+      );
+}
+
+/// The pill button. Primary: green gradient with a breathing glow.
+/// Secondary: white.
+class PillButton extends StatefulWidget {
+  const PillButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.primary = true,
+    this.busy = false,
+    this.icon,
+    this.foreground,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool primary, busy;
+  final IconData? icon;
+  final Color? foreground;
+
+  @override
+  State<PillButton> createState() => _PillButtonState();
+}
+
+class _PillButtonState extends State<PillButton> with SingleTickerProviderStateMixin {
+  late final _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+  bool _down = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    widget.primary && !MediaQuery.disableAnimationsOf(context) ? _glow.repeat(reverse: true) : _glow.stop();
+  }
+
+  @override
+  void dispose() {
+    _glow.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final w = widget;
+    final enabled = w.onPressed != null && !w.busy;
+    final fg = w.foreground ?? (w.primary ? Colors.white : ink);
     return Semantics(
       button: true,
-      enabled: w.onPressed != null && !w.busy,
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (_, _) {
-          final t = Curves.easeInOutCubic.transform(_c.value);
-          final fg = Color.lerp(w.foreground, w.sweepForeground, t)!;
-          return Material(
-            color: w.background,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
-              side: w.border == null ? BorderSide.none : BorderSide(color: w.border!, width: 2),
+      enabled: enabled,
+      label: w.label,
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _down = true),
+        onTapUp: (_) => setState(() => _down = false),
+        onTapCancel: () => setState(() => _down = false),
+        onTap: enabled ? w.onPressed : null,
+        child: AnimatedScale(
+          scale: _down ? .97 : 1,
+          duration: const Duration(milliseconds: 120),
+          child: AnimatedBuilder(
+            animation: _glow,
+            builder: (_, child) => Container(
+              height: 58,
+              decoration: BoxDecoration(
+                gradient: w.primary ? accentGradient : null,
+                color: w.primary ? null : Colors.white,
+                borderRadius: BorderRadius.circular(29),
+                boxShadow: [
+                  w.primary
+                      ? BoxShadow(
+                          color: green.withValues(alpha: .3 + .2 * _glow.value),
+                          blurRadius: 22 + 10 * _glow.value,
+                          offset: const Offset(0, 10))
+                      : const BoxShadow(color: Color(0x0F111114), blurRadius: 16, offset: Offset(0, 6)),
+                ],
+              ),
+              child: child,
             ),
-            child: InkWell(
-              onTap: w.busy ? null : w.onPressed,
-              onHover: _set,
-              onHighlightChanged: _set,
-              child: Stack(children: [
-                Positioned.fill(
-                  child: FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: t, child: ColoredBox(color: w.sweep)),
+            child: Opacity(
+              opacity: w.onPressed == null ? .5 : 1,
+              child: Center(
+                child: ExcludeSemantics(
+                  child: w.busy
+                      ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.6, color: fg))
+                      : Row(mainAxisSize: MainAxisSize.min, children: [
+                          if (w.icon != null) ...[Icon(w.icon, color: fg, size: 20), const SizedBox(width: 8)],
+                          Text(w.label, style: body(17, color: fg, weight: 800)),
+                        ]),
                 ),
-                Container(
-                  constraints: const BoxConstraints(minHeight: 60),
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                  child: Row(
-                    mainAxisAlignment: w.icon == null ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(child: Text(w.label, style: body(17, color: fg, weight: 700))),
-                      if (w.busy)
-                        SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: fg))
-                      else if (w.icon != null)
-                        Transform.translate(offset: Offset(8 * t, 0), child: Icon(w.icon, color: fg)),
-                    ],
-                  ),
-                ),
-              ]),
+              ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
 }
 
-InputDecoration fieldDecoration(String? error, {String? hint}) => InputDecoration(
-      hintText: hint,
-      hintStyle: body(18, color: const Color(0xFF6B786F), weight: 500),
-      errorText: error,
-      errorMaxLines: 2,
-      errorStyle: body(13, color: chilliText, weight: 600),
-      contentPadding: const EdgeInsets.symmetric(vertical: 10),
-      enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: line, width: 2)),
-      focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: chilli, width: 3)),
-      errorBorder: const UnderlineInputBorder(borderSide: BorderSide(color: chilli, width: 2)),
-      focusedErrorBorder: const UnderlineInputBorder(borderSide: BorderSide(color: chilli, width: 3)),
+/// A round button over the page, such as Back or Close.
+class RoundIconButton extends StatelessWidget {
+  const RoundIconButton({super.key, required this.icon, required this.tooltip, required this.onPressed, this.dark = false});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: Material(
+          color: dark ? const Color(0x33FFFFFF) : const Color(0xD9FFFFFF),
+          shape: const CircleBorder(),
+          elevation: dark ? 0 : 0,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: SizedBox.square(dimension: 46, child: Icon(icon, size: 20, color: dark ? Colors.white : ink)),
+          ),
+        ),
+      );
+}
+
+/// A white rounded card.
+class CardBox extends StatelessWidget {
+  const CardBox({super.key, required this.child, this.padding = const EdgeInsets.all(18)});
+
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: padding,
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(26), boxShadow: cardShadow),
+        child: child,
+      );
+}
+
+/// The rounded white input with a leading icon.
+InputDecoration fieldDecoration(String? error, {String? hint, IconData? icon, Widget? suffix}) {
+  OutlineInputBorder border(Color c, double w) =>
+      OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: c, width: w));
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: body(16, color: const Color(0xFF9A9AA1), weight: 600),
+    errorText: error,
+    errorMaxLines: 2,
+    errorStyle: body(13, color: errorText, weight: 600),
+    filled: true,
+    fillColor: Colors.white,
+    prefixIcon: icon == null ? null : Icon(icon, color: muted, size: 20),
+    suffixIcon: suffix,
+    contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+    enabledBorder: border(const Color(0x14111114), 1.5),
+    focusedBorder: border(const Color(0xFF3CC47A), 2),
+    errorBorder: border(errorText, 1.5),
+    focusedErrorBorder: border(errorText, 2),
+  );
+}
+
+/// The eye button that shows or hides a password.
+Widget passwordToggle(bool shown, VoidCallback toggle) => Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: IconButton(
+        tooltip: shown ? 'Hide password' : 'Show password',
+        onPressed: toggle,
+        style: IconButton.styleFrom(backgroundColor: page, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+        icon: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+          child: Icon(shown ? Icons.visibility_off_outlined : Icons.visibility_outlined, key: ValueKey(shown), color: ink, size: 20),
+        ),
+      ),
     );
 
 class LabeledField extends StatelessWidget {
@@ -181,7 +360,7 @@ class LabeledField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [Text(label, style: body(14, color: muted, weight: 600)), child],
+        children: [Text(label, style: body(13, color: muted, weight: 700)), const SizedBox(height: 7), child],
       );
 }
 
@@ -193,6 +372,6 @@ class ErrorLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: 14),
-        child: Text(text, style: body(15, color: chilliText, weight: 600)),
+        child: Text(text, style: body(15, color: errorText, weight: 600)),
       );
 }
