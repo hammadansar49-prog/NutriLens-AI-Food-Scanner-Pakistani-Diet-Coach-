@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -23,6 +24,8 @@ class NutriLensApp extends StatelessWidget {
           fontFamily: 'Hanken Grotesk',
           scaffoldBackgroundColor: Colors.white,
         ),
+        // Every screen starts with a dark header, so the status bar icons are light.
+        builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: child!),
         home: LoginScreen(api: api),
       );
 }
