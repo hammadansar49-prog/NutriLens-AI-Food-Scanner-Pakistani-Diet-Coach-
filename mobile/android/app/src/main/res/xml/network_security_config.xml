@@ -1,7 +1,6 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<!-- Plain HTTP only to the backend on the computer over USB (adb reverse). -->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The laptop backend is plain HTTP on whatever Wi-Fi the phone joins, so its
+     address is not known in advance (found at run time, see api.dart). -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

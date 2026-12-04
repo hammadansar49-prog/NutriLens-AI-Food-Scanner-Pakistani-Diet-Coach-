@@ -467,7 +467,7 @@ class Api {
   /// The backend sends the reset email with a button (backend/src/mail.js).
   /// False when the backend cannot be reached, so Firebase's own email is used.
   Future<bool> _backendReset(String email) async {
-    final base = baseUrl.isEmpty ? _localBackend : baseUrl;
+    final base = baseUrl.isNotEmpty ? baseUrl : await _findBackend();
     try {
       final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
       final req = await client.postUrl(Uri.parse('$base/api/auth/reset-password'));
@@ -487,9 +487,36 @@ class Api {
       return false;
     }
   }
-
-  /// The backend on the computer, reached over USB with `adb reverse tcp:3000 tcp:3000`.
-  static const _localBackend = 'http://127.0.0.1:3000';
+  /// Finds the laptop running the backend on whatever Wi-Fi both are on:
+  /// broadcasts on UDP 41234 and the backend answers (backend/src/discovery.js).
+  /// Falls back to 127.0.0.1 for a USB cable with `adb reverse tcp:3000 tcp:3000`.
+  static const _fixedBackend = String.fromEnvironment('BACKEND');
+  Future<String> _findBackend() async {
+    if (_fixedBackend.isNotEmpty) return _fixedBackend;
+    RawDatagramSocket? sock;
+    try {
+      sock = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0)..broadcastEnabled = true;
+      final found = Completer<String>();
+      sock.listen((ev) {
+        final d = ev == RawSocketEvent.read ? sock!.receive() : null;
+        final msg = d == null ? '' : utf8.decode(d.data, allowMalformed: true);
+        if (msg.startsWith('NUTRILENS_HERE ') && !found.isCompleted) {
+          found.complete('http://${d!.address.address}:${msg.substring(15).trim()}');
+        }
+      });
+      final ask = utf8.encode('NUTRILENS_DISCOVER');
+      for (var i = 0; i < 3 && !found.isCompleted; i++) {
+        sock.send(ask, InternetAddress('255.255.255.255'), 41234);
+        await Future.any([found.future, Future.delayed(const Duration(milliseconds: 500))]);
+      }
+      if (found.isCompleted) return await found.future;
+    } on Object {
+      // No Wi-Fi or broadcast blocked: try the USB route below.
+    } finally {
+      sock?.close();
+    }
+    return 'http://127.0.0.1:3000';
+  }
 
   Future<void> logout() async {
     _uid = _email = _idToken = _refreshToken = null;

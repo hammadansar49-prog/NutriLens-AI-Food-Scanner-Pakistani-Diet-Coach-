@@ -4,6 +4,7 @@ import https from 'node:https';
 import { accountService } from './account.js';
 import { authService } from './auth.js';
 import { connect } from './db.js';
+import { startDiscovery } from './discovery.js';
 import { ApiError } from './errors.js';
 import { imageService, MAX_IMAGE_BYTES } from './images.js';
 import { profileService } from './profile.js';
@@ -83,4 +84,6 @@ async function handle(req, res) {
 
 const server = TLS_KEY ? https.createServer({ key: readFileSync(TLS_KEY), cert: readFileSync(TLS_CERT) }, handle) : http.createServer(handle);
 server.listen(Number(PORT), HOST, () => console.log(`NutriLens API on ${TLS_KEY ? 'https' : 'http'}://${HOST}:${PORT}`));
+// Only when the API is open to the network (HOST=0.0.0.0).
+if (HOST === '0.0.0.0') startDiscovery(Number(PORT));
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => db.terminate().then(() => process.exit(0))));
