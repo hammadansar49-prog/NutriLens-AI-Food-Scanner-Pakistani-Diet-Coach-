@@ -2,6 +2,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { check } from './db.js';
 import { ApiError } from './errors.js';
+import { mailEnabled, sendResetEmail } from './mail.js';
 
 const SESSION_SECONDS = 24 * 60 * 60;
 
@@ -113,6 +114,8 @@ export function authService(db, secret, apiKey) {
     async resetPassword(input) {
       const email = text(input.email).toLowerCase();
       if (!email) throw new ApiError(400, 'Enter your email address.');
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError(400, 'Enter a valid email address.');
+      if (mailEnabled()) return sendResetEmail(email);
       try {
         await identity('sendOobCode', apiKey, { requestType: 'PASSWORD_RESET', email });
       } catch (e) {

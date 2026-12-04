@@ -7,6 +7,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 
 class ApiException implements Exception {
@@ -401,10 +402,45 @@ class Api {
         await _saveSession();
       });
 
+  /// Continue with Google. Not in the document; added on the user's request
+  /// (2026-12-04). Needs the Google provider on in Firebase and the app's
+  /// SHA-1 added there, then a fresh google-services.json.
+  Future<bool> loginWithGoogle() => _run(() async {
+        final GoogleSignInAccount account;
+        try {
+          await (_googleReady ??= GoogleSignIn.instance.initialize());
+          account = await GoogleSignIn.instance.authenticate();
+        } on GoogleSignInException catch (x) {
+          if (x.code == GoogleSignInExceptionCode.canceled) return false;
+          throw ApiException('Google sign-in is not available right now.');
+        }
+        final idToken = account.authentication.idToken;
+        if (idToken == null) throw ApiException('Google sign-in is not available right now.');
+        final r = await _authCall('signInWithIdp', {
+          'postBody': 'id_token=$idToken&providerId=google.com',
+          'requestUri': 'http://localhost',
+          'returnSecureToken': true,
+          'returnIdpCredential': true,
+        });
+        _setTokens(r);
+        final n = (r['displayName'] as String?) ?? account.displayName ?? account.email.split('@').first;
+        name = n;
+        if (await _get('users/$_uid') == null) {
+          await _write([
+            ('users/$_uid', {'user_id': _uid, 'name': n, 'email': account.email.toLowerCase()},
+                merge: false, serverTime: ['created_at'])
+          ]);
+        }
+        await _saveSession();
+        return true;
+      });
+  Future<void>? _googleReady;
+
   // UC-02, 2a
   Future<void> resetPassword(String email) => _run(() async {
         final e = email.trim().toLowerCase();
         if (e.isEmpty) throw ApiException('Enter your email address.');
+        if (await _backendReset(e)) return;
         try {
           await _authCall('sendOobCode', {'requestType': 'PASSWORD_RESET', 'email': e});
         } on _ServerError catch (x) {
@@ -412,6 +448,33 @@ class Api {
           if (!x.message.startsWith('EMAIL_NOT_FOUND')) rethrow;
         }
       });
+
+  /// The backend sends the reset email with a button (backend/src/mail.js).
+  /// False when the backend cannot be reached, so Firebase's own email is used.
+  Future<bool> _backendReset(String email) async {
+    final base = baseUrl.isEmpty ? _localBackend : baseUrl;
+    try {
+      final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
+      final req = await client.postUrl(Uri.parse('$base/api/auth/reset-password'));
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode({'email': email}));
+      final res = await req.close().timeout(const Duration(seconds: 20));
+      final text = await res.transform(utf8.decoder).join();
+      client.close();
+      if (res.statusCode == 204) return true;
+      if (res.statusCode == 400 || res.statusCode == 429) {
+        throw ApiException((jsonDecode(text) as Map)['error'] as String? ?? 'Please try again.');
+      }
+      return false;
+    } on ApiException {
+      rethrow;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// The backend on the computer, reached over USB with `adb reverse tcp:3000 tcp:3000`.
+  static const _localBackend = 'http://127.0.0.1:3000';
 
   Future<void> logout() async {
     _uid = _email = _idToken = _refreshToken = null;

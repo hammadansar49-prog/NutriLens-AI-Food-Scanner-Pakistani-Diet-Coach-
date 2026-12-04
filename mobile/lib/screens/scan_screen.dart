@@ -83,7 +83,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver, Si
     _opening = true;
     CameraController? c;
     try {
-      final cameras = await availableCameras();
+      final cameras = await cameraList();
       if (cameras.isEmpty) throw CameraException('none', null);
       final back = cameras.where((d) => d.lensDirection == CameraLensDirection.back);
       c = CameraController(back.isEmpty ? cameras.first : back.first, ResolutionPreset.high,
@@ -459,3 +459,10 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver, Si
 }
 
 enum _Hint { find, closer, back, centre, hold, ready }
+
+/// Camera list is looked up once (from Home) so the scanner opens faster.
+Future<List<CameraDescription>>? _cameraList;
+Future<List<CameraDescription>> cameraList() => _cameraList ??= availableCameras().catchError((Object e) {
+      _cameraList = null;
+      throw e;
+    });

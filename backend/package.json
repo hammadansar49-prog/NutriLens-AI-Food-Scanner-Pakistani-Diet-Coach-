@@ -8,6 +8,7 @@
     "import-foods": "node --env-file=.env src/import-foods.js"
   },
   "dependencies": {
-    "firebase-admin": "^14.5.1"
+    "firebase-admin": "^14.5.1",
+    "nodemailer": "^10.6.3"
   }
 }

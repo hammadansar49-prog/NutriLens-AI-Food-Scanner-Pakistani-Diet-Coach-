@@ -188,7 +188,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                                'If this email is registered, a reset link has been sent. Open the email, tap the link and set your new password.',
+                                'If this email is registered, a reset link has been sent. It can take a few minutes. Please also check your Spam or Junk folder. Open the email, tap the link and set your new password.',
                                 style: body(13, color: greenText, weight: 600).copyWith(height: 1.45)),
                           ),
                         ]),

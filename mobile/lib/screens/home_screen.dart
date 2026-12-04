@@ -7,6 +7,9 @@ import '../api.dart';
 import '../ui.dart';
 import 'account_screen.dart';
 import 'profile_screen.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import 'insights_screen.dart';
 import 'scan_screen.dart';
 
 /// UC-02, step 3: the home dashboard.
@@ -34,6 +37,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    cameraList().ignore();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _askNotifications());
     // Shown at once from memory, then refreshed.
     final api = widget.api;
     _target = api.cachedProfile?.dailyCalorieTarget;
@@ -84,7 +89,63 @@ class _HomeScreenState extends State<HomeScreen> {
     replace ? Navigator.of(context).pushReplacement(route) : Navigator.of(context).push(route);
   }
 
+  static bool _notificationsAsked = false;
+
+  /// Asks once per app start, with a short note first, for notification permission.
+  Future<void> _askNotifications() async {
+    if (_notificationsAsked) return;
+    _notificationsAsked = true;
+    try {
+      if (!await Permission.notification.isDenied || !mounted) return;
+      final ok = await _explain(Icons.notifications_active_outlined, 'Allow notifications',
+          'NutriLens will send you meal reminders and health alerts. Please allow notifications on the next screen.');
+      if (ok) await Permission.notification.request();
+    } on Object {
+      // Not available on this device.
+    }
+  }
+
+  /// A short note before the system permission screen. True when the user taps Continue.
+  Future<bool> _explain(IconData icon, String title, String text, {String action = 'Continue'}) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          icon: Icon(icon, color: greenText, size: 34),
+          title: Text(title, style: body(19, weight: 800)),
+          content: Text(text, style: body(14, color: muted).copyWith(height: 1.45)),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(c).pop(false), child: Text('Not now', style: body(14, color: muted, weight: 700))),
+            TextButton(onPressed: () => Navigator.of(c).pop(true), child: Text(action, style: body(14, color: greenText, weight: 800))),
+          ],
+        ),
+      ) ??
+      false;
+
+  /// Explains and asks for camera permission before the scanner opens.
+  Future<void> _askCamera() async {
+    try {
+      final s = await Permission.camera.status;
+      if (s.isGranted || !mounted) return;
+      if (s.isPermanentlyDenied) {
+        if (await _explain(Icons.photo_camera_outlined, 'Camera is off',
+            'Camera permission is turned off for NutriLens. Open Settings and allow Camera to scan your food.',
+            action: 'Open Settings')) {
+          await openAppSettings();
+        }
+        return;
+      }
+      if (await _explain(Icons.photo_camera_outlined, 'Allow camera',
+          'NutriLens uses the camera to take a photo of your food. Please allow camera access on the next screen.')) {
+        await Permission.camera.request();
+      }
+    } on Object {
+      // The scanner shows its own message if the camera cannot open.
+    }
+  }
+
   Future<void> _openScan() async {
+    await _askCamera();
+    if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ScanScreen(api: widget.api)));
     if (mounted) _loadUploads();
   }
@@ -181,13 +242,18 @@ class _HomeScreenState extends State<HomeScreen> {
             final d = monday.add(Duration(days: k));
             final today = d == _dateOnly(now);
             final on = d == _day;
+            final future = d.isAfter(_dateOnly(now));
             return Semantics(
               button: true,
               selected: on,
               label: '${names[k]} ${d.day}${today ? ', today' : ''}',
               child: GestureDetector(
-                onTap: () => setState(() => _day = d),
-                child: AnimatedContainer(
+                onTap: () => future
+                    ? showMessage(context, 'Aaj ki date ${now.day} hai. Aane wali date abhi nahi khul sakti.')
+                    : setState(() => _day = d),
+                child: Opacity(
+                  opacity: future ? .4 : 1,
+                  child: AnimatedContainer(
                   duration: const Duration(milliseconds: 250),
                   curve: Curves.easeOut,
                   height: 58,
@@ -206,6 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Text('${d.day}', style: body(15, color: on ? Colors.white : (today ? greenText : ink), weight: 800)),
                     ]),
                   ),
+                ),
                 ),
               ),
             );
@@ -334,6 +401,12 @@ class _HomeScreenState extends State<HomeScreen> {
               decoration: const BoxDecoration(color: peach, shape: BoxShape.circle),
               child: const Icon(Icons.home_rounded, color: greenText),
             ),
+          ),
+          IconButton(
+            key: const Key('nav-Insights'),
+            tooltip: 'Insights',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InsightsScreen(api: widget.api))),
+            icon: const Icon(Icons.bar_chart_rounded, color: muted),
           ),
           Semantics(
             button: true,
