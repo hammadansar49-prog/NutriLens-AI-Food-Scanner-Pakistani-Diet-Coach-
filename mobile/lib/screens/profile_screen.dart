@@ -437,12 +437,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                             PillButton(label: 'Save Profile', onPressed: _save, busy: _busy),
-                            TextButton.icon(
+                            // Centered, so only the words are tappable, not the whole row.
+                            Center(child: TextButton.icon(
                               key: const Key('logout'),
                               onPressed: _busy ? null : _logOut,
                               icon: const Icon(Icons.logout, color: errorText, size: 20),
                               label: Text('Log Out', style: body(16, color: errorText, weight: 700)),
-                            ),
+                            )),
                           ]),
                         ),
                       ),

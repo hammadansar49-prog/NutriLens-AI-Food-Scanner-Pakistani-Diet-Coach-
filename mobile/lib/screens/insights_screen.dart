@@ -190,7 +190,30 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 ]),
               ),
               const SizedBox(height: 22),
-              Text('Tracking stats', style: body(18, weight: 800)),
+              Row(children: [
+                Expanded(child: Text('Tracking stats', style: body(18, weight: 800))),
+                GestureDetector(
+                  onTap: () => comingSoon(context, 'Monthly view'),
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: cardShadow),
+                      child: Row(children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(color: peach, borderRadius: BorderRadius.circular(10)),
+                          child: Text('Week', style: body(12.5, color: greenText, weight: 800)),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          child: Text('Month', style: body(12.5, color: const Color(0xFF9A9AA2), weight: 700)),
+                        ),
+                      ]),
+                    ),
+                    const Positioned(top: -9, right: -6, child: SoonBadge()),
+                  ]),
+                ),
+              ]),
               const SizedBox(height: 12),
               SlideIn(order: 1, child: _card('Meals scanned', '$total food photos in the last 7 days', _bars(week))),
               const SizedBox(height: 14),

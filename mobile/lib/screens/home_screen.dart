@@ -9,6 +9,7 @@ import 'account_screen.dart';
 import 'profile_screen.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../guide.dart';
 import 'insights_screen.dart';
 import 'scan_screen.dart';
 
@@ -34,11 +35,32 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+  final _kWeek = GlobalKey();
+  final _kScan = GlobalKey();
+  final _kInsights = GlobalKey();
+  final _kProfile = GlobalKey();
+
+  Future<void> _guide() async {
+    if (widget.api.guided) return;
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    if (!mounted) return;
+    await showGuide(context, [
+      GuideStep(_kScan, 'Scan your food', 'Tap here to take or upload a photo of your meal.'),
+      GuideStep(_kWeek, 'Pick a day', 'Tap a date to see the meals you scanned that day.'),
+      GuideStep(_kInsights, 'Your insights', 'See your daily target, BMI and the meals you scanned this week.'),
+      GuideStep(_kProfile, 'Your profile', 'Update your age, height, weight and goal here.'),
+    ]);
+    await widget.api.markGuided();
+  }
+
   @override
   void initState() {
     super.initState();
     cameraList().ignore();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _askNotifications());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _askNotifications();
+      await _guide();
+    });
     // Shown at once from memory, then refreshed.
     final api = widget.api;
     _target = api.cachedProfile?.dailyCalorieTarget;
@@ -228,6 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Text("Let's eat well today", style: body(13, color: muted, weight: 600)),
         ]),
       ),
+      const SoonIconButton(icon: Icons.notifications_none_rounded, feature: 'Health alerts', filled: true),
     ]);
   }
 
@@ -249,7 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
               label: '${names[k]} ${d.day}${today ? ', today' : ''}',
               child: GestureDetector(
                 onTap: () => future
-                    ? showMessage(context, 'Aaj ki date ${now.day} hai. Aane wali date abhi nahi khul sakti.')
+                    ? showMessage(context, 'You can only open today or past dates. Future dates are not available yet.')
                     : setState(() => _day = d),
                 child: Opacity(
                   opacity: future ? .4 : 1,
@@ -365,7 +388,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(width: 14),
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                     Text('No meals logged yet', style: body(15, weight: 800)),
                     const SizedBox(height: 3),
                     Text('Scan your plate to start', style: body(13, color: muted, weight: 600)),
@@ -402,16 +425,16 @@ class _HomeScreenState extends State<HomeScreen> {
               child: const Icon(Icons.home_rounded, color: greenText),
             ),
           ),
-          IconButton(
+          KeyedSubtree(key: _kInsights, child: IconButton(
             key: const Key('nav-Insights'),
             tooltip: 'Insights',
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InsightsScreen(api: widget.api))),
             icon: const Icon(Icons.bar_chart_rounded, color: muted),
-          ),
+          )),
           Semantics(
             button: true,
             label: 'Scan',
-            child: GestureDetector(
+            child: KeyedSubtree(key: _kScan, child: GestureDetector(
               key: const Key('nav-Scan'),
               onTap: _openScan,
               child: Container(
@@ -424,14 +447,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 child: const Icon(Icons.center_focus_strong_outlined, color: Colors.white, size: 28),
               ),
-            ),
+            )),
           ),
-          IconButton(
+          const SoonIconButton(icon: Icons.local_fire_department_outlined, feature: 'Diet coach'),
+          KeyedSubtree(key: _kProfile, child: IconButton(
             key: const Key('nav-Profile'),
             tooltip: 'Profile',
             onPressed: _openProfile,
             icon: const Icon(Icons.person_outline_rounded, color: muted),
-          ),
+          )),
         ]),
       );
 
@@ -449,7 +473,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 SlideIn(child: _header()),
                 const SizedBox(height: 16),
-                SlideIn(order: 1, child: _week()),
+                SlideIn(order: 1, child: KeyedSubtree(key: _kWeek, child: _week())),
                 const SizedBox(height: 16),
                 if (target != null)
                   SlideIn(order: 2, child: _summary(target))
@@ -473,6 +497,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(child: Text(_mealsTitle(), style: body(18, weight: 800))),
                     Text(_dayUploads.isEmpty ? '0 logged' : '${_dayUploads.length} uploaded',
                         style: body(13, color: muted, weight: 700)),
+                    const SizedBox(width: 10),
+                    GestureDetector(
+                      onTap: () => comingSoon(context, 'Daily log'),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text('Daily log', style: body(13, color: greenText, weight: 800)),
+                        const SizedBox(width: 4),
+                        const SoonBadge(),
+                      ]),
+                    ),
                   ]),
                 ),
                 const SizedBox(height: 12),

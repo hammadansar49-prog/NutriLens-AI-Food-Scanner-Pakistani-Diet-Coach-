@@ -47,9 +47,15 @@ void showMessage(BuildContext context, String text) => ScaffoldMessenger.of(cont
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(
     behavior: SnackBarBehavior.floating,
-    backgroundColor: ink,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    content: Text(text, style: body(15, color: Colors.white, weight: 600)),
+    backgroundColor: const Color(0xF2FFFFFF),
+    elevation: 0,
+    margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFC9F2D8), width: 1.5)),
+    content: Row(children: [
+      const Icon(Icons.info_outline_rounded, color: greenText, size: 22),
+      const SizedBox(width: 10),
+      Expanded(child: Text(text, style: body(14.5, color: ink, weight: 600).copyWith(height: 1.4))),
+    ]),
   ));
 
 /// The page background: warm light with a soft peach glow at the top right.
@@ -373,5 +379,58 @@ class ErrorLine extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: 14),
         child: Text(text, style: body(15, color: errorText, weight: 600)),
+      );
+}
+
+/// Features of the next stage are shown with a "Soon" tag and this message.
+void comingSoon(BuildContext context, String feature) =>
+    showMessage(context, '$feature is coming soon. This feature will be added in the next stage of NutriLens.');
+
+/// A small dashed "SOON" tag.
+class SoonBadge extends StatelessWidget {
+  const SoonBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+        decoration: BoxDecoration(
+          color: peach,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: greenLight),
+        ),
+        child: Text('SOON', style: body(8.5, color: greenText, weight: 800)),
+      );
+}
+
+/// An icon button with a "SOON" tag in its corner.
+class SoonIconButton extends StatelessWidget {
+  const SoonIconButton({super.key, required this.icon, required this.feature, this.filled = false});
+
+  final IconData icon;
+  final String feature;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: '$feature, coming soon',
+        child: GestureDetector(
+          onTap: () => comingSoon(context, feature),
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: filled
+                    ? const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: cardShadow)
+                    : null,
+                child: Icon(icon, color: filled ? ink : muted, size: 22),
+              ),
+              const Positioned(top: -2, right: -6, child: SoonBadge()),
+            ]),
+          ),
+        ),
       );
 }

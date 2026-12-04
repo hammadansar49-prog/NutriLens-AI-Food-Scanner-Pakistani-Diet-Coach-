@@ -150,6 +150,19 @@ class Api {
     return u;
   }
 
+  /// Whether the Home guide has been shown on this phone.
+  bool guided = true;
+  File? _guideFlag;
+
+  Future<void> markGuided() async {
+    guided = true;
+    try {
+      await _guideFlag?.writeAsString('1', flush: true);
+    } on FileSystemException {
+      // Shown again next time.
+    }
+  }
+
   /// Whether the intro slides have been shown on this phone.
   bool onboarded = false;
   File? _flag;
@@ -170,6 +183,8 @@ class Api {
       if (dir != null) {
         _flag = File('$dir/onboarded');
         onboarded = await _flag!.exists();
+        _guideFlag = File('$dir/guided');
+        guided = await _guideFlag!.exists();
         _sessionFile = File('$dir/session.json');
         if (await _sessionFile!.exists()) {
           final j = jsonDecode(await _sessionFile!.readAsString()) as Map<String, dynamic>;
