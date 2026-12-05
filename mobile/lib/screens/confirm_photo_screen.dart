@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../ui.dart';
+import 'food_result_screen.dart';
 
-/// UC-04, steps 4-5 and 4a.
+/// UC-04, steps 4-5 and 4a, then recognition (UC-05).
 class ConfirmPhotoScreen extends StatefulWidget {
   const ConfirmPhotoScreen({super.key, required this.api, required this.photo});
 
@@ -18,6 +19,7 @@ class ConfirmPhotoScreen extends StatefulWidget {
 
 class _ConfirmPhotoScreenState extends State<ConfirmPhotoScreen> {
   bool _busy = false, _uploaded = false, _notFood = false;
+  String? _imageId;
   String? _error;
 
   Future<void> _confirm() async {
@@ -32,11 +34,12 @@ class _ConfirmPhotoScreenState extends State<ConfirmPhotoScreen> {
         if (mounted) setState(() => _notFood = true);
         return;
       }
-      await widget.api.uploadImage(widget.photo);
+      _imageId ??= await widget.api.uploadImage(widget.photo);
       if (!mounted) return;
-      // Recognition (UC-05) belongs to a later stage: the photo stays on screen
-      // with a note, and no calories are shown.
       setState(() => _uploaded = true);
+      final r = await widget.api.recognize(_imageId!);
+      if (!mounted) return;
+      _open(r);
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.status == 401) return showLogin(context, widget.api);
@@ -47,6 +50,9 @@ class _ConfirmPhotoScreenState extends State<ConfirmPhotoScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  void _open(Recognition r) => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+      builder: (_) => FoodResultScreen(api: widget.api, photo: widget.photo, imageId: _imageId!, result: r)));
 
   @override
   Widget build(BuildContext context) {
@@ -118,10 +124,10 @@ class _ConfirmPhotoScreenState extends State<ConfirmPhotoScreen> {
                 SlideIn(
                   child: CardBox(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Food detected. Photo uploaded.', style: body(16, weight: 800)),
+                      Text(_busy ? 'Recognising your food...' : 'Food detected. Photo uploaded.', style: body(16, weight: 800)),
                       const SizedBox(height: 4),
-                      // Naming the dish and its calories (UC-05) belong to a later stage.
-                      Text('Naming the dish and showing its calories come in the next stage.', style: body(14, color: muted)),
+                      Text(_error ?? (_busy ? 'This takes a few seconds.' : 'Tap Recognise to try again, or choose the food yourself.'),
+                          style: body(14, color: _error == null ? muted : errorText, weight: _error == null ? 500 : 600)),
                     ]),
                   ),
                 )
@@ -143,22 +149,28 @@ class _ConfirmPhotoScreenState extends State<ConfirmPhotoScreen> {
                   ),
                 )
               else
-                Text(_error ?? 'If the photo is blurred or unclear, retake it.',
+                Text(_error ?? 'Make sure the food fills the photo and is clear, then confirm.',
                     textAlign: TextAlign.center,
                     style: body(15, color: _error == null ? muted : errorText, weight: _error == null ? 500 : 600)),
               const SizedBox(height: 18),
               Row(children: [
                 Expanded(
                   child: PillButton(
-                    label: _uploaded ? 'Scan again' : _notFood ? 'Home' : 'Retake',
+                    label: _uploaded ? 'Choose food' : _notFood ? 'Home' : 'Retake',
                     primary: false,
-                    onPressed: _busy ? null : _notFood ? () => showHome(context, widget.api) : () => Navigator.of(context).pop(),
+                    onPressed: _busy
+                        ? null
+                        : _uploaded
+                            ? () => _open(Recognition.manual())
+                            : _notFood
+                                ? () => showHome(context, widget.api)
+                                : () => Navigator.of(context).pop(),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _uploaded
-                      ? PillButton(label: 'Home', onPressed: () => showHome(context, widget.api))
+                      ? PillButton(label: 'Recognise', onPressed: _confirm, busy: _busy)
                       : _notFood
                           ? PillButton(label: 'Retake', onPressed: () => Navigator.of(context).pop())
                           : PillButton(label: 'Confirm', onPressed: _confirm, busy: _busy),

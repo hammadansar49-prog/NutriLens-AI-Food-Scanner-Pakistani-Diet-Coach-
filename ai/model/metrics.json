@@ -1,0 +1,98 @@
+{
+  "model": "MobileNetV2 transfer learning",
+  "val_accuracy": 0.738,
+  "val_images": 42,
+  "train_images": 167,
+  "per_class": {
+    "biryani": {
+      "photos_train": 45,
+      "photos_val": 11,
+      "accuracy": 1.0
+    },
+    "daal": {
+      "photos_train": 30,
+      "photos_val": 8,
+      "accuracy": 0.875
+    },
+    "roti": {
+      "photos_train": 18,
+      "photos_val": 5,
+      "accuracy": 0.6
+    },
+    "naan": {
+      "photos_train": 31,
+      "photos_val": 8,
+      "accuracy": 0.5
+    },
+    "paratha": {
+      "photos_train": 37,
+      "photos_val": 9,
+      "accuracy": 0.667
+    },
+    "nihari": {
+      "photos_train": 6,
+      "photos_val": 1,
+      "accuracy": 0.0
+    }
+  },
+  "confusion_matrix": {
+    "labels": [
+      "biryani",
+      "daal",
+      "roti",
+      "naan",
+      "paratha",
+      "nihari"
+    ],
+    "rows_true_cols_predicted": [
+      [
+        11,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        7,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        0,
+        3,
+        0,
+        2,
+        0
+      ],
+      [
+        0,
+        0,
+        2,
+        4,
+        1,
+        1
+      ],
+      [
+        0,
+        0,
+        1,
+        2,
+        6,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ]
+  }
+}

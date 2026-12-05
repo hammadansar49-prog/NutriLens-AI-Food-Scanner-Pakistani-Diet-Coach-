@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../ui.dart';
 
-/// Insights. Shows only real data: meal photos uploaded per day, and the
-/// daily target, BMI and weight from the health profile. Calorie and protein
-/// charts stay empty until food recognition gives real nutrition values.
+/// FR-12, UC-09: insights. Calories per day against the target and the
+/// protein, carbs and fat split for the last week or month, from logged meals,
+/// plus the daily target, BMI and weight from the health profile.
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key, required this.api});
 
@@ -19,6 +19,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
   late HealthProfile? _profile = widget.api.cachedProfile;
   late List<Upload> _uploads = widget.api.cachedUploads ?? [];
   int? _picked;
+  bool _month = false;
+  History? _history;
+  String? _historyError;
 
   @override
   void initState() {
@@ -29,16 +32,154 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Future<void> _load() async {
     try {
       final p = await widget.api.profile();
+      if (mounted) setState(() => _profile = p);
       final u = await widget.api.uploads();
-      if (!mounted) return;
-      setState(() {
-        _profile = p;
-        _uploads = u;
-      });
+      if (mounted) setState(() => _uploads = u);
     } on Object {
       // Keep what is cached.
     }
+    await _loadHistory();
   }
+
+  Future<void> _loadHistory() async {
+    final month = _month;
+    setState(() => _historyError = null);
+    try {
+      final h = await widget.api.history(month: month);
+      if (mounted && month == _month) setState(() => _history = h);
+    } on ApiException catch (e) {
+      if (mounted && month == _month) setState(() => _historyError = e.message);
+    }
+  }
+
+  void _setMonth(bool m) {
+    if (m == _month) return;
+    setState(() {
+      _month = m;
+      _history = null;
+      _picked = null;
+    });
+    _loadHistory();
+  }
+
+  /// Calories per day as bars, with the target as a dashed line.
+  Widget _calorieChart(History h) {
+    final days = h.days;
+    final target = h.target;
+    final top = [...days.map((d) => d.nutrients.kcal), target ?? 0].fold<int>(1, (m, v) => v > m ? v : m) * 1.1;
+    final today = _day(DateTime.now());
+    final thin = days.length > 7;
+    return SizedBox(
+      height: 200,
+      child: LayoutBuilder(builder: (_, c) {
+        final chartH = c.maxHeight - 24;
+        return Stack(children: [
+          if (target != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: chartH * (1 - target / top),
+              child: Row(children: [
+                Expanded(child: CustomPaint(painter: _Dash(), size: const Size(double.infinity, 2))),
+                const SizedBox(width: 4),
+                Text('$target', style: body(10, color: greenText, weight: 800)),
+              ]),
+            ),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (var i = 0; i < days.length; i++)
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _picked = _picked == i ? null : i),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: thin ? 1 : 4),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                      if (_picked == i)
+                        FittedBox(
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(color: ink, borderRadius: BorderRadius.circular(8)),
+                            child: Text('${days[i].nutrients.kcal}', style: body(11, color: Colors.white, weight: 800)),
+                          ),
+                        ),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 400),
+                        curve: Curves.easeOutCubic,
+                        height: (chartH * days[i].nutrients.kcal / top).clamp(3, chartH).toDouble(),
+                        decoration: BoxDecoration(
+                          gradient: days[i].nutrients.kcal > 0 && (target == null || days[i].nutrients.kcal <= target)
+                              ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [greenLight, green])
+                              : null,
+                          color: days[i].nutrients.kcal == 0
+                              ? soft
+                              : target != null && days[i].nutrients.kcal > target
+                                  ? const Color(0xFFF08A6E)
+                                  : null,
+                          borderRadius: BorderRadius.circular(thin ? 4 : 14),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        height: 18,
+                        child: thin
+                            ? (i % 5 == 4 || i == days.length - 1
+                                ? FittedBox(child: Text('${days[i].date.day}', style: body(10, color: muted, weight: 700)))
+                                : null)
+                            : Text(_names[days[i].date.weekday - 1],
+                                style: body(11.5, color: days[i].date == today ? greenText : muted, weight: 700)),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+        ]);
+      }),
+    );
+  }
+
+  /// Protein, carbs and fat: grams and share of calories (Atwater 4, 4, 9).
+  Widget _macroSplit(Nutrients t) {
+    final p = t.protein * 4, c = t.carbs * 4, f = t.fat * 9;
+    final all = p + c + f;
+    final parts = [('Protein', t.protein, p, green), ('Carbs', t.carbs, c, const Color(0xFFF5B23C)), ('Fat', t.fat, f, const Color(0xFF8B7CF6))];
+    return Column(children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          height: 16,
+          child: Row(children: [
+            for (final x in parts) Expanded(flex: (x.$3 / all * 1000).round().clamp(1, 1000), child: ColoredBox(color: x.$4)),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 14),
+      Row(children: [
+        for (final x in parts)
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(width: 9, height: 9, decoration: BoxDecoration(color: x.$4, shape: BoxShape.circle)),
+                const SizedBox(width: 6),
+                Text(x.$1, style: body(12.5, color: muted, weight: 700)),
+              ]),
+              const SizedBox(height: 4),
+              Text('${x.$2.round()} g', style: body(16, weight: 800)),
+              Text('${(x.$3 / all * 100).round()}% of kcal', style: body(11.5, color: muted, weight: 600)),
+            ]),
+          ),
+      ]),
+    ]);
+  }
+
+  Widget _empty(String text) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        child: Row(children: [
+          const Icon(Icons.insights_outlined, size: 18, color: muted),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: body(13, color: muted, weight: 600))),
+        ]),
+      );
 
   static DateTime _day(DateTime t) => DateTime(t.year, t.month, t.day);
 
@@ -152,15 +293,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
 
-  Widget _pending() => Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Row(children: [
-          const Icon(Icons.hourglass_empty_rounded, size: 16, color: muted),
-          const SizedBox(width: 6),
-          Expanded(child: Text('Data will appear here after food recognition.', style: body(12.5, color: muted, weight: 600))),
-        ]),
-      );
-
   @override
   Widget build(BuildContext context) {
     final week = _week;
@@ -192,46 +324,87 @@ class _InsightsScreenState extends State<InsightsScreen> {
               const SizedBox(height: 22),
               Row(children: [
                 Expanded(child: Text('Tracking stats', style: body(18, weight: 800))),
-                GestureDetector(
-                  onTap: () => comingSoon(context, 'Monthly view'),
-                  child: Stack(clipBehavior: Clip.none, children: [
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: cardShadow),
-                      child: Row(children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                          decoration: BoxDecoration(color: peach, borderRadius: BorderRadius.circular(10)),
-                          child: Text('Week', style: body(12.5, color: greenText, weight: 800)),
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), boxShadow: cardShadow),
+                  child: Row(children: [
+                    for (final m in [false, true])
+                      Semantics(
+                        button: true,
+                        selected: _month == m,
+                        child: GestureDetector(
+                          onTap: () => _setMonth(m),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(color: _month == m ? peach : null, borderRadius: BorderRadius.circular(10)),
+                            child: Text(m ? 'Month' : 'Week',
+                                style: body(12.5, color: _month == m ? greenText : const Color(0xFF9A9AA2), weight: _month == m ? 800 : 700)),
+                          ),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                          child: Text('Month', style: body(12.5, color: const Color(0xFF9A9AA2), weight: 700)),
-                        ),
-                      ]),
-                    ),
-                    const Positioned(top: -9, right: -6, child: SoonBadge()),
+                      ),
                   ]),
                 ),
               ]),
               const SizedBox(height: 12),
-              SlideIn(order: 1, child: _card('Meals scanned', '$total food photos in the last 7 days', _bars(week))),
-              const SizedBox(height: 14),
-              SlideIn(
-                order: 2,
-                child: _card('Calories', 'Last 7 days', Column(children: [_bars(week, empty: true), _pending()])),
-              ),
-              const SizedBox(height: 14),
-              SlideIn(
-                order: 3,
-                child: _card('Protein, carbs and fat', 'Last 7 days', Column(children: [_bars(week, empty: true), _pending()])),
-              ),
+              Builder(builder: (_) {
+                final h = _history;
+                final period = _month ? 'Last 30 days' : 'Last 7 days';
+                if (h == null) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 40),
+                    child: Center(
+                      child: _historyError == null
+                          ? const CircularProgressIndicator(color: green)
+                          : Text(_historyError!, textAlign: TextAlign.center, style: body(14, color: muted, weight: 600)),
+                    ),
+                  );
+                }
+                final logged = h.days.where((d) => d.nutrients.kcal > 0).toList();
+                final avg = logged.isEmpty ? 0 : (logged.fold<int>(0, (s, d) => s + d.nutrients.kcal) / logged.length).round();
+                return Column(children: [
+                  SlideIn(
+                    order: 1,
+                    child: _card(
+                        'Calories',
+                        logged.isEmpty ? period : '$period · average $avg kcal on ${logged.length} logged days',
+                        logged.isEmpty
+                            // UC-09, 3a.
+                            ? _empty('No meals logged in this period. Scan and add a meal to see your calories here.')
+                            : _calorieChart(h)),
+                  ),
+                  const SizedBox(height: 14),
+                  SlideIn(
+                    order: 2,
+                    child: _card('Protein, carbs and fat', period,
+                        logged.isEmpty ? _empty('Your macronutrient split appears after you log meals.') : _macroSplit(h.totals)),
+                  ),
+                  const SizedBox(height: 14),
+                  SlideIn(order: 3, child: _card('Meals scanned', '$total food photos in the last 7 days', _bars(week))),
+                ]);
+              }),
             ]),
           ),
         ),
       ),
     );
   }
+}
+
+/// The dashed target line.
+class _Dash extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = greenText.withValues(alpha: .6)
+      ..strokeWidth = 1.5;
+    for (double x = 0; x < size.width; x += 8) {
+      canvas.drawLine(Offset(x, 1), Offset(x + 4, 1), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Light diagonal stripes behind each bar.

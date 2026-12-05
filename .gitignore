@@ -9,3 +9,6 @@ dataset/processed/
 dataset/manifest.csv
 dataset/raw/*/*
 !dataset/raw/*/.gitkeep
+dataset/review/
+ai/model/*.keras
+*.apk

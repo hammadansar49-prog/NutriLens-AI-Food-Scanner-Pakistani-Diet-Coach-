@@ -10,13 +10,17 @@ import 'profile_screen.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../guide.dart';
+import 'alerts_screen.dart';
+import 'coach_screen.dart';
+import 'daily_log_screen.dart';
 import 'insights_screen.dart';
 import 'scan_screen.dart';
 
 /// UC-02, step 3: the home dashboard.
 ///
-/// Meal logging (UC-08) belongs to a later stage, so nothing has been logged
-/// and the totals are zero. The document gives no macronutrient targets.
+/// Shows the chosen day's totals against the target (FR-11) and its meals.
+/// The document gives no macronutrient targets, so the macro bars show each
+/// one's share of the day's calories.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.api});
 
@@ -31,6 +35,8 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _error;
   Uint8List? _photo;
   List<Upload> _uploads = [];
+  DayLog? _log;
+  int _unread = 0;
   late DateTime _day = _dateOnly(DateTime.now());
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -69,6 +75,42 @@ class _HomeScreenState extends State<HomeScreen> {
     _load();
     _loadPhoto();
     _loadUploads();
+    _loadDay();
+    _loadAlerts();
+  }
+
+  Future<void> _loadDay() async {
+    final d = _day;
+    try {
+      final l = await widget.api.day(d);
+      if (mounted && d == _day) setState(() => _log = l);
+    } on Object {
+      if (mounted && d == _day) setState(() => _log = null);
+    }
+  }
+
+  Future<void> _loadAlerts() async {
+    try {
+      await widget.api.alerts();
+    } on Object {
+      // The bell shows the last known count.
+    }
+    if (mounted) setState(() => _unread = widget.api.unreadAlerts);
+  }
+
+  void _pickDay(DateTime d) {
+    setState(() {
+      _day = d;
+      _log = null;
+    });
+    _loadDay();
+  }
+
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+    if (!mounted) return;
+    _loadDay();
+    _loadAlerts();
   }
 
   Future<void> _loadUploads() async {
@@ -169,7 +211,10 @@ class _HomeScreenState extends State<HomeScreen> {
     await _askCamera();
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ScanScreen(api: widget.api)));
-    if (mounted) _loadUploads();
+    if (!mounted) return;
+    _loadUploads();
+    _loadDay();
+    _loadAlerts();
   }
 
   List<Upload> get _dayUploads => _uploads.where((u) => _dateOnly(u.at) == _day).toList();
@@ -203,7 +248,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 6),
                 Text(
                     u.isFood
-                        ? 'Naming the dish and its calories come in the next stage.'
+                        ? 'Photo uploaded. Add it to your log from the scan result.'
                         : 'This photo has no food in it. NutriLens can only detect food.',
                     style: body(13, color: muted, weight: 600).copyWith(height: 1.4)),
               ]),
@@ -250,7 +295,36 @@ class _HomeScreenState extends State<HomeScreen> {
           Text("Let's eat well today", style: body(13, color: muted, weight: 600)),
         ]),
       ),
-      const SoonIconButton(icon: Icons.notifications_none_rounded, feature: 'Health alerts', filled: true),
+      Semantics(
+        button: true,
+        label: _unread == 0 ? 'Health alerts' : 'Health alerts, $_unread unread',
+        child: GestureDetector(
+          onTap: () => _push(AlertsScreen(api: widget.api)),
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: cardShadow),
+                child: const Icon(Icons.notifications_none_rounded, color: ink, size: 22),
+              ),
+              if (_unread > 0)
+                Positioned(
+                  top: 2,
+                  right: 2,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 18),
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(color: const Color(0xFFE0563B), borderRadius: BorderRadius.circular(99), border: Border.all(color: Colors.white, width: 2)),
+                    child: Text('$_unread', textAlign: TextAlign.center, style: body(10, color: Colors.white, weight: 800)),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ),
     ]);
   }
 
@@ -273,7 +347,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: GestureDetector(
                 onTap: () => future
                     ? showMessage(context, 'You can only open today or past dates. Future dates are not available yet.')
-                    : setState(() => _day = d),
+                    : _pickDay(d),
                 child: Opacity(
                   opacity: future ? .4 : 1,
                   child: AnimatedContainer(
@@ -312,7 +386,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ])),
       ]);
 
-  Widget _macro(String name, Color color) => Expanded(
+  Widget _macro(String name, Color color, double grams, double share) => Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(name, style: body(12, color: muted, weight: 700)),
           const SizedBox(height: 7),
@@ -321,31 +395,36 @@ class _HomeScreenState extends State<HomeScreen> {
             decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(3)),
             alignment: Alignment.centerLeft,
             child: FractionallySizedBox(
-              widthFactor: .06,
+              widthFactor: share.clamp(.04, 1),
               child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
             ),
           ),
           const SizedBox(height: 7),
-          Text('0 g', style: body(15, weight: 800)),
+          Text('${grams.toStringAsFixed(grams % 1 == 0 ? 0 : 1)} g', style: body(15, weight: 800)),
         ]),
       );
 
-  Widget _summary(num target) => CardBox(
+  Widget _summary(num target) {
+    final t = _log?.totals ?? Nutrients.zero;
+    final eaten = t.kcal;
+    final kcal = eaten == 0 ? 1 : eaten;
+    final left = target - eaten;
+    return CardBox(
         padding: const EdgeInsets.all(20),
         child: Column(children: [
           Row(children: [
             SizedBox.square(
               dimension: 140,
               child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 0),
+                tween: Tween(begin: 0, end: target == 0 ? 0 : (eaten / target).clamp(0, 1).toDouble()),
                 duration: const Duration(milliseconds: 900),
                 curve: Curves.easeOutCubic,
                 builder: (_, eaten, _) => CustomPaint(
                   painter: _RingPainter(eaten),
                   child: Center(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      FittedBox(child: Text(_n(target), style: display(30))),
-                      Text('kcal left', style: body(12, color: muted, weight: 700)),
+                      FittedBox(child: Text(_n(left.abs()), style: display(30))),
+                      Text(left < 0 ? 'kcal over' : 'kcal left', style: body(12, color: left < 0 ? errorText : muted, weight: 700)),
                     ]),
                   ),
                 ),
@@ -354,7 +433,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 18),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                _stat('Eaten', 0),
+                _stat('Eaten', eaten),
                 const SizedBox(height: 12),
                 _stat('Daily target', target),
               ]),
@@ -364,13 +443,38 @@ class _HomeScreenState extends State<HomeScreen> {
           const Divider(height: 1, color: soft),
           const SizedBox(height: 16),
           Row(children: [
-            _macro('Protein', green),
+            _macro('Protein', green, t.protein, t.protein * 4 / kcal),
             const SizedBox(width: 14),
-            _macro('Carbs', const Color(0xFFF5B23C)),
+            _macro('Carbs', const Color(0xFFF5B23C), t.carbs, t.carbs * 4 / kcal),
             const SizedBox(width: 14),
-            _macro('Fat', const Color(0xFF8B7CF6)),
+            _macro('Fat', const Color(0xFF8B7CF6), t.fat, t.fat * 9 / kcal),
           ]),
         ]),
+      );
+  }
+
+  Widget _entryCard(MealEntry e) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: CardBox(
+          padding: const EdgeInsets.all(16),
+          child: Row(children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(color: peach, borderRadius: BorderRadius.circular(16)),
+              child: const Icon(Icons.restaurant_rounded, color: greenText),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(e.name, style: body(15, weight: 800)),
+                const SizedBox(height: 3),
+                Text('${e.mealType} · ${e.grams.round()} g', style: body(12.5, color: muted, weight: 600)),
+              ]),
+            ),
+            Text('${e.nutrients.kcal} kcal', style: body(14, color: greenText, weight: 800)),
+          ]),
+        ),
       );
 
   Widget _emptyMeals() => Semantics(
@@ -449,7 +553,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             )),
           ),
-          const SoonIconButton(icon: Icons.local_fire_department_outlined, feature: 'Diet coach'),
+          IconButton(
+            key: const Key('nav-Coach'),
+            tooltip: 'Diet coach',
+            onPressed: () => _push(CoachScreen(api: widget.api)),
+            icon: const Icon(Icons.local_fire_department_outlined, color: muted),
+          ),
           KeyedSubtree(key: _kProfile, child: IconButton(
             key: const Key('nav-Profile'),
             tooltip: 'Profile',
@@ -495,16 +604,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   order: 3,
                   child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Expanded(child: Text(_mealsTitle(), style: body(18, weight: 800))),
-                    Text(_dayUploads.isEmpty ? '0 logged' : '${_dayUploads.length} uploaded',
-                        style: body(13, color: muted, weight: 700)),
+                    Text('${_log?.entries.length ?? 0} logged', style: body(13, color: muted, weight: 700)),
                     const SizedBox(width: 10),
                     GestureDetector(
-                      onTap: () => comingSoon(context, 'Daily log'),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text('Daily log', style: body(13, color: greenText, weight: 800)),
-                        const SizedBox(width: 4),
-                        const SoonBadge(),
-                      ]),
+                      onTap: () => _push(DailyLogScreen(api: widget.api, day: _day, onScan: _openScan)),
+                      child: Text('Daily log ›', style: body(13, color: greenText, weight: 800)),
                     ),
                   ]),
                 ),
@@ -512,12 +616,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 Expanded(
                   child: SlideIn(
                     order: 4,
-                    child: _dayUploads.isEmpty
-                        ? Align(alignment: Alignment.topCenter, child: _emptyMeals())
-                        : ListView(
+                    child: (_log?.entries.isNotEmpty ?? false)
+                        ? ListView(
                             padding: const EdgeInsets.only(bottom: 110),
-                            children: [for (final u in _dayUploads) _uploadCard(u)],
-                          ),
+                            children: [for (final e in _log!.entries) _entryCard(e)],
+                          )
+                        : _dayUploads.isEmpty
+                            ? Align(alignment: Alignment.topCenter, child: _emptyMeals())
+                            : ListView(
+                                padding: const EdgeInsets.only(bottom: 110),
+                                children: [for (final u in _dayUploads) _uploadCard(u)],
+                              ),
                   ),
                 ),
               ]),

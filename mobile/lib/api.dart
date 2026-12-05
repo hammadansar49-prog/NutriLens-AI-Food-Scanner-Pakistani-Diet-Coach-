@@ -110,6 +110,139 @@ Future<bool> detectFood(String path) async {
 }
 
 
+// ---- FR-05 to FR-15 ----
+
+/// A food item of the localized nutrition database, with values per 100 g.
+class FoodItem {
+  FoodItem.fromJson(Map<String, dynamic> j)
+      : id = j['food_id'] as String,
+        name = j['name'] as String,
+        category = j['category'] as String? ?? '',
+        standardGrams = (j['standard_portion_g'] as num).toDouble(),
+        kcal100 = (j['calories_per_100g'] as num?)?.toDouble(),
+        protein100 = (j['protein_per_100g'] as num?)?.toDouble(),
+        carbs100 = (j['carbs_per_100g'] as num?)?.toDouble(),
+        fat100 = (j['fat_per_100g'] as num?)?.toDouble();
+
+  final String id, name, category;
+  final double standardGrams;
+  final double? kcal100, protein100, carbs100, fat100;
+
+  bool get hasNutrition => kcal100 != null;
+
+  /// FR-09: values for [grams], scaled from the values per 100 g (UC-07).
+  Nutrients forGrams(double grams) => Nutrients(
+        (kcal100! * grams / 100).round(),
+        _r(protein100! * grams / 100),
+        _r(carbs100! * grams / 100),
+        _r(fat100! * grams / 100),
+      );
+  static double _r(double v) => (v * 10).round() / 10;
+}
+
+class Nutrients {
+  const Nutrients(this.kcal, this.protein, this.carbs, this.fat);
+  Nutrients.fromJson(Map<String, dynamic> j)
+      : kcal = (j['calories'] as num).round(),
+        protein = (j['protein_g'] as num).toDouble(),
+        carbs = (j['carbs_g'] as num).toDouble(),
+        fat = (j['fat_g'] as num).toDouble();
+  static const zero = Nutrients(0, 0, 0, 0);
+
+  final int kcal;
+  final double protein, carbs, fat;
+}
+
+/// UC-05: what the CNN saw, and the food items to confirm or pick instead.
+class Recognition {
+  Recognition.fromJson(Map<String, dynamic> j)
+      : label = j['label'] as String,
+        confidence = (j['confidence'] as num).toDouble(),
+        lowConfidence = j['low_confidence'] as bool? ?? false,
+        suggestions = [for (final f in (j['suggestions'] as List? ?? [])) FoodItem.fromJson(f as Map<String, dynamic>)];
+
+  /// When recognition could not run, the user picks the food (UC-05, 5a).
+  Recognition.manual()
+      : label = '',
+        confidence = 0,
+        lowConfidence = true,
+        suggestions = const [];
+
+  final String label;
+  final double confidence;
+  final bool lowConfidence;
+  final List<FoodItem> suggestions;
+  bool get isManual => label.isEmpty;
+}
+
+class MealEntry {
+  MealEntry.fromJson(Map<String, dynamic> j)
+      : id = j['entry_id'] as String,
+        name = j['name'] as String? ?? '',
+        mealType = j['meal_type'] as String,
+        grams = (j['portion_grams'] as num).toDouble(),
+        nutrients = Nutrients.fromJson(j);
+
+  final String id, name, mealType;
+  final double grams;
+  final Nutrients nutrients;
+}
+
+class DayLog {
+  DayLog.fromJson(Map<String, dynamic> j)
+      : target = (j['target'] as num?)?.round(),
+        totals = Nutrients.fromJson(j['totals'] as Map<String, dynamic>),
+        entries = [for (final e in (j['entries'] as List)) MealEntry.fromJson(e as Map<String, dynamic>)];
+
+  final int? target;
+  final Nutrients totals;
+  final List<MealEntry> entries;
+}
+
+class DayTotal {
+  DayTotal(this.date, this.nutrients);
+  final DateTime date;
+  final Nutrients nutrients;
+}
+
+class History {
+  History.fromJson(Map<String, dynamic> j)
+      : target = (j['target'] as num?)?.round(),
+        days = [
+          for (final d in (j['days'] as List))
+            DayTotal(DateTime.parse((d as Map<String, dynamic>)['date'] as String), Nutrients.fromJson(d))
+        ],
+        totals = Nutrients.fromJson(j['totals'] as Map<String, dynamic>);
+
+  final int? target;
+  final List<DayTotal> days;
+  final Nutrients totals;
+}
+
+class Recommendation {
+  Recommendation(this.category, this.message);
+  final String category, message;
+}
+
+class HealthAlert {
+  HealthAlert.fromJson(Map<String, dynamic> j)
+      : id = j['alert_id'] as String,
+        type = j['alert_type'] as String,
+        message = j['message'] as String,
+        severity = j['severity'] as String,
+        read = j['is_read'] as bool,
+        at = DateTime.parse(j['created_at'] as String).toLocal();
+
+  final String id, type, message, severity;
+  bool read;
+  final DateTime at;
+}
+
+/// A date as the backend stores it (YYYY-MM-DD, the phone's own day).
+String dayKey(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+
 /// The app's data layer. Until the backend is deployed, the app talks to
 /// Firebase (Authentication and Cloud Firestore) directly through their REST
 /// APIs. Dart's own HTTP client tries IPv4 and IPv6 together, so a network
@@ -404,6 +537,7 @@ class Api {
           ('users/$_uid', {'user_id': _uid, 'name': n, 'email': e}, merge: false, serverTime: ['created_at'])
         ]);
         await _saveSession();
+        unawaited(_backendPost('/api/mail/welcome', const {}, idToken: _idToken));
       });
 
   // UC-02
@@ -445,6 +579,7 @@ class Api {
             ('users/$_uid', {'user_id': _uid, 'name': n, 'email': account.email.toLowerCase()},
                 merge: false, serverTime: ['created_at'])
           ]);
+          unawaited(_backendPost('/api/mail/welcome', const {}, idToken: _idToken));
         }
         await _saveSession();
         return true;
@@ -466,18 +601,23 @@ class Api {
 
   /// The backend sends the reset email with a button (backend/src/mail.js).
   /// False when the backend cannot be reached, so Firebase's own email is used.
-  Future<bool> _backendReset(String email) async {
+  Future<bool> _backendReset(String email) => _backendPost('/api/auth/reset-password', {'email': email});
+
+  /// Posts to the laptop backend. True on success; false when it cannot be
+  /// reached or has no email set up, so the caller can fall back to Firebase.
+  Future<bool> _backendPost(String path, Map<String, Object?> data, {String? idToken}) async {
     final base = baseUrl.isNotEmpty ? baseUrl : await _findBackend();
     try {
       final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
-      final req = await client.postUrl(Uri.parse('$base/api/auth/reset-password'));
+      final req = await client.postUrl(Uri.parse('$base$path'));
       req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({'email': email}));
+      if (idToken != null) req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $idToken');
+      req.write(jsonEncode(data));
       final res = await req.close().timeout(const Duration(seconds: 20));
       final text = await res.transform(utf8.decoder).join();
       client.close();
       if (res.statusCode == 204) return true;
-      if (res.statusCode == 400 || res.statusCode == 429) {
+      if (res.statusCode == 400 || res.statusCode == 409 || res.statusCode == 429) {
         throw ApiException((jsonDecode(text) as Map)['error'] as String? ?? 'Please try again.');
       }
       return false;
@@ -487,6 +627,7 @@ class Api {
       return false;
     }
   }
+
   /// Finds the laptop running the backend on whatever Wi-Fi both are on:
   /// broadcasts on UDP 41234 and the backend answers (backend/src/discovery.js).
   /// Falls back to 127.0.0.1 for a USB cable with `adb reverse tcp:3000 tcp:3000`.
@@ -556,7 +697,7 @@ class Api {
 
   /// UC-04, step 5. Only photos with food in them are uploaded; see [detectFood].
   /// Recognition (UC-05) belongs to a later stage.
-  Future<void> uploadImage(File file) => _run(() async {
+  Future<String> uploadImage(File file) => _run(() async {
         final data = await FlutterImageCompress.compressWithFile(file.path, minWidth: 1024, minHeight: 1024, quality: 70);
         if (data == null) throw ApiException('Upload a JPEG or PNG photo.');
         final id = _newId();
@@ -570,7 +711,10 @@ class Api {
           ),
         ]);
         cachedUploads = [Upload(DateTime.now(), data, true), ...?cachedUploads];
+        _lastUpload = data;
+        return id;
       });
+  Uint8List? _lastUpload;
 
   /// The user's uploaded food photos, newest first. Shown on Home on the
   /// user's request; recognition and calories come in a later stage.
@@ -662,8 +806,9 @@ class Api {
           }
           if (newPassword.isNotEmpty) {
             _setTokens(await _authCall('update', {'idToken': _idToken, 'password': newPassword, 'returnSecureToken': true}));
+            unawaited(_backendPost('/api/mail/password-changed', const {}, idToken: _idToken));
           }
-          if (emailChanged) {
+          if (emailChanged && !await _backendPost('/api/mail/change-email', {'new_email': e}, idToken: _idToken)) {
             await _authCall('sendOobCode', {'requestType': 'VERIFY_AND_CHANGE_EMAIL', 'idToken': _idToken, 'newEmail': e});
           }
         }
@@ -693,6 +838,122 @@ class Api {
     } on Object {
       return cachedPhoto;
     }
+  }
+  // ---- Backend (laptop) for FR-05 to FR-15 ----
+
+  String? _base;
+
+  /// A call to the backend with the Firebase ID token. Returns decoded JSON.
+  Future<Object?> _be(String method, String path, {Object? json, List<int>? bytes}) => _run(() async {
+        _base ??= baseUrl.isNotEmpty ? baseUrl : await _findBackend();
+        final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+        try {
+          final req = await client.openUrl(method, Uri.parse('$_base$path'));
+          req.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${await _token()}');
+          if (json != null) {
+            req.headers.contentType = ContentType.json;
+            req.add(utf8.encode(jsonEncode(json)));
+          } else if (bytes != null) {
+            req.headers.contentType = ContentType('image', 'jpeg');
+            req.add(bytes);
+          }
+          final res = await req.close();
+          final text = await res.transform(utf8.decoder).join();
+          final data = text.isEmpty ? null : jsonDecode(text);
+          if (res.statusCode >= 400) {
+            final m = data is Map ? data : const {};
+            throw ApiException(m['error'] as String? ?? 'Something went wrong. Please try again.',
+                status: res.statusCode,
+                fields: (m['fields'] as Map?)?.map((k, v) => MapEntry('$k', '$v')) ?? const {});
+          }
+          return data;
+        } on SocketException {
+          _base = null;
+          throw ApiException('Cannot reach the NutriLens server. Make sure the laptop is on and on the same Wi-Fi.');
+        } on HttpException {
+          _base = null;
+          throw ApiException('Cannot reach the NutriLens server. Make sure the laptop is on and on the same Wi-Fi.');
+        } finally {
+          client.close();
+        }
+      });
+
+  List<FoodItem>? _foods;
+
+  /// UC-05, 5a: every food item, for the searchable list.
+  Future<List<FoodItem>> foods() async {
+    if (_foods != null) return _foods!;
+    final list = [for (final f in (await _be('GET', '/api/foods') as List)) FoodItem.fromJson((f as Map).cast<String, dynamic>())];
+    for (final f in list) {
+      _nutrition[f.id] = f;
+    }
+    return _foods = list;
+  }
+
+  final _nutrition = <String, FoodItem>{};
+
+  /// UC-07: an item's values per 100 g.
+  Future<FoodItem> nutrition(String foodId) async => _nutrition[foodId] ??= FoodItem.fromJson(
+      (await _be('GET', '/api/nutrition?food_id=${Uri.encodeQueryComponent(foodId)}&grams=100') as Map).cast<String, dynamic>());
+
+  /// UC-05: sends the uploaded photo to the CNN through the backend.
+  Future<Recognition> recognize(String imageId) async {
+    final bytes = _lastUpload;
+    if (bytes == null) throw ApiException('Please retake the photo.');
+    final r = Recognition.fromJson((await _be('POST', '/api/recognize?image_id=$imageId', bytes: bytes) as Map).cast<String, dynamic>());
+    for (final f in r.suggestions) {
+      _nutrition[f.id] = f;
+    }
+    return r;
+  }
+
+  /// UC-08: saves the meal; returns any alerts it raised (UC-11).
+  Future<List<HealthAlert>> logMeal(
+          {required FoodItem food, required double grams, required String mealType, required DateTime day, String? imageId}) async {
+    final r = await _be('POST', '/api/meals', json: {
+      'food_id': food.id,
+      'portion_grams': grams.round(),
+      'meal_type': mealType,
+      'date': dayKey(day),
+      'image_id': ?imageId,
+    }) as Map;
+    final list = [for (final a in (r['alerts'] as List)) HealthAlert.fromJson((a as Map).cast<String, dynamic>())];
+    unreadAlerts += list.length;
+    return list;
+  }
+
+  /// FR-11: the day's meals and totals.
+  Future<DayLog> day(DateTime d) async =>
+      DayLog.fromJson((await _be('GET', '/api/meals?date=${dayKey(d)}') as Map).cast<String, dynamic>());
+
+  /// FR-12, UC-09: totals per day for the last week or month.
+  Future<History> history({bool month = false}) async => History.fromJson(
+      (await _be('GET', '/api/history?period=${month ? 'month' : 'week'}&end=${dayKey(DateTime.now())}') as Map)
+          .cast<String, dynamic>());
+
+  /// FR-13, UC-10. The second value is true when only general guidance is given.
+  Future<(List<Recommendation>, bool)> recommendations() async {
+    final r = await _be('GET', '/api/recommendations?date=${dayKey(DateTime.now())}') as Map;
+    return (
+      [for (final x in (r['recommendations'] as List)) Recommendation((x as Map)['category'] as String, x['message'] as String)],
+      r['general'] as bool? ?? false
+    );
+  }
+
+  int unreadAlerts = 0;
+
+  /// UC-11: the user's alerts, newest first.
+  Future<List<HealthAlert>> alerts() async {
+    final list = [for (final a in (await _be('GET', '/api/alerts') as List)) HealthAlert.fromJson((a as Map).cast<String, dynamic>())];
+    unreadAlerts = list.where((a) => !a.read).length;
+    return list;
+  }
+
+  Future<void> markRead(HealthAlert a) async {
+    if (a.read) return;
+    await _be('POST', '/api/alerts/read', json: {'alert_id': a.id});
+    a.read = true;
+    if (unreadAlerts > 0) unreadAlerts--;
   }
 }
 
