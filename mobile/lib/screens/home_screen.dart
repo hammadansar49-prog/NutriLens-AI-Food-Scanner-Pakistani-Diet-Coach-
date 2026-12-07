@@ -355,6 +355,22 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _summary(num target) => CardBox(
         padding: const EdgeInsets.all(20),
         child: Column(children: [
+          // The target is the recommended one from the health profile; setting
+          // an own target is not built yet (user's request, 2026-12-08).
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: peach, borderRadius: BorderRadius.circular(99)),
+              child: Text('Recommended', style: body(11, color: greenText, weight: 800)),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              key: const Key('add-target'),
+              onTap: () => showMessage(context, 'Coming soon: set your own daily target.'),
+              child: Text('Add target?', style: body(12, color: ink, weight: 800)),
+            ),
+          ]),
+          const SizedBox(height: 6),
           Row(children: [
             SizedBox.square(
               dimension: 140,
