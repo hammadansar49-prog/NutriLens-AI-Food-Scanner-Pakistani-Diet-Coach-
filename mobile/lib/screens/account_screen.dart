@@ -3,13 +3,15 @@ import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../api.dart';
 import '../ui.dart';
 import 'change_password_screen.dart';
 import 'profile_screen.dart';
 
-/// Account details: photo, name, email and password. Not in the document;
+/// Account details: photo, name, email, password and log out (moved here from
+/// the profile screen on the user's request, 2026-12-07). Not in the document;
 /// added on the user's request (2026-12-04).
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key, required this.api});
@@ -23,7 +25,6 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
-  final _current = TextEditingController();
   Account? _account;
   Uint8List? _photo;
   bool _busy = false, _photoBusy = false, _shown = false;
@@ -45,7 +46,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _email, _current]) {
+    for (final c in [_name, _email]) {
       c.dispose();
     }
     super.dispose();
@@ -70,7 +71,44 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  /// A short note, then the system popup asking for gallery (photos) access.
+  Future<bool> _askGallery() async {
+    Future<bool> explain(String title, String text, String action) async =>
+        await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            icon: const Icon(Icons.photo_library_outlined, color: greenText, size: 34),
+            title: Text(title, style: body(19, weight: 800)),
+            content: Text(text, style: body(14, color: muted).copyWith(height: 1.45)),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(c).pop(false), child: Text('Not now', style: body(14, color: muted, weight: 700))),
+              TextButton(onPressed: () => Navigator.of(c).pop(true), child: Text(action, style: body(14, color: greenText, weight: 800))),
+            ],
+          ),
+        ) ??
+        false;
+    try {
+      final s = await Permission.photos.status;
+      if (s.isGranted || s.isLimited) return true;
+      if (!mounted) return false;
+      if (s.isPermanentlyDenied) {
+        if (await explain('Gallery is off', 'Gallery permission is turned off for NutriLens. Open Settings and allow Photos to choose a profile picture.', 'Open Settings')) {
+          await openAppSettings();
+        }
+        return false;
+      }
+      if (!await explain('Allow gallery', 'NutriLens needs access to your photos to set your profile picture. Please allow it on the next screen.', 'Continue')) {
+        return false;
+      }
+      final r = await Permission.photos.request();
+      return r.isGranted || r.isLimited;
+    } on Object {
+      return true; // No such permission on this device; the picker still works.
+    }
+  }
+
   Future<void> _pickPhoto() async {
+    if (!await _askGallery() || !mounted) return;
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800, maxHeight: 800, imageQuality: 85);
     if (picked == null || !mounted) return;
     setState(() => _photoBusy = true);
@@ -95,10 +133,8 @@ class _AccountScreenState extends State<AccountScreen> {
       _error = null;
     });
     try {
-      final a = await widget.api.updateAccount(_name.text, _email.text,
-          currentPassword: _current.text);
+      final a = await widget.api.updateAccount(_name.text, _account!.email);
       if (!mounted) return;
-      _current.clear();
       setState(() => _account = a);
       showMessage(context, 'Account saved.');
     } on ApiException catch (e) {
@@ -108,6 +144,29 @@ class _AccountScreenState extends State<AccountScreen> {
         _fields = e.fields;
         _error = e.fields.isEmpty ? e.message : null;
       });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _changeEmail() async {
+    final a = await Navigator.of(context)
+        .push<Account>(MaterialPageRoute(builder: (_) => ChangeEmailScreen(api: widget.api, account: _account!)));
+    if (a != null && mounted) {
+      setState(() {
+        _account = a;
+        _email.text = a.email;
+      });
+    }
+  }
+
+  Future<void> _logOut() async {
+    setState(() => _busy = true);
+    try {
+      await widget.api.logout();
+      if (mounted) showLogin(context, widget.api);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -160,17 +219,17 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Widget _field(String id, String label, TextEditingController c, IconData icon,
-          {bool hide = false, TextInputType? type, String? hint}) =>
+          {bool hide = false, TextInputType? type, String? hint, bool readOnly = false}) =>
       Padding(
-        padding: const EdgeInsets.only(bottom: 14),
+        padding: EdgeInsets.only(bottom: readOnly ? 0 : 14),
         child: LabeledField(
           label: label,
           child: TextField(
             key: Key('account-$id'),
             controller: c,
             obscureText: hide && !_shown,
+            readOnly: readOnly,
             keyboardType: type,
-            onChanged: id == 'email' ? (_) => setState(() {}) : null,
             autocorrect: false,
             style: body(16, weight: 600),
             decoration: fieldDecoration(_fields[id],
@@ -238,17 +297,21 @@ class _AccountScreenState extends State<AccountScreen> {
                           Text('Details', style: body(16, weight: 800)),
                           const SizedBox(height: 14),
                           _field('name', 'Full name', _name, Icons.person_outline),
-                          _field('email', 'Email', _email, Icons.mail_outline, type: TextInputType.emailAddress),
-                          // Changing the email needs the current password.
-                          if (_account != null && _email.text.trim().toLowerCase() != _account!.email)
-                            _field('current_password', 'Current password', _current, Icons.lock_outline,
-                                hide: true, hint: 'Needed to change the email'),
+                          _field('email', 'Email', _email, Icons.mail_outline, readOnly: true),
+                          // The email is changed on its own screen, like the password.
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              key: const Key('change-email'),
+                              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 30)),
+                              onPressed: _changeEmail,
+                              child: Text('Change email', style: body(13, color: greenText, weight: 700)),
+                            ),
+                          ),
                           if (_error != null) ErrorLine(_error!),
                         ]),
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    SlideIn(order: 2, child: PillButton(label: 'Save', onPressed: _save, busy: _busy)),
                     const SizedBox(height: 12),
                     SlideIn(
                       order: 3,
@@ -275,6 +338,23 @@ class _AccountScreenState extends State<AccountScreen> {
                           onTap: () => Navigator.of(context)
                               .push(MaterialPageRoute<void>(builder: (_) => ProfileScreen(api: widget.api))),
                         ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    SlideIn(
+                      order: 5,
+                      child: Center(
+                        child: SizedBox(width: 170, child: PillButton(label: 'Save', onPressed: _save, busy: _busy)),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    // Centered, so only the words are tappable, not the whole row.
+                    Center(
+                      child: TextButton.icon(
+                        key: const Key('logout'),
+                        onPressed: _busy ? null : _logOut,
+                        icon: const Icon(Icons.logout, color: errorText, size: 20),
+                        label: Text('Log Out', style: body(16, color: errorText, weight: 700)),
                       ),
                     ),
                   ],

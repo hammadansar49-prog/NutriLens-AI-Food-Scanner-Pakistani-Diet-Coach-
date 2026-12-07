@@ -328,9 +328,31 @@ class _HomeScreenState extends State<HomeScreen> {
     ]);
   }
 
-  Widget _week() {
+  // The week strip swipes sideways: a year of past weeks and a few ahead
+  // (user's request, 2026-12-07).
+  static const _pastWeeks = 52, _nextWeeks = 4;
+  final _weeks = PageController(initialPage: _pastWeeks);
+
+  @override
+  void dispose() {
+    _weeks.dispose();
+    super.dispose();
+  }
+
+  Widget _week() => SizedBox(
+        height: 58,
+        child: PageView.builder(
+          controller: _weeks,
+          itemCount: _pastWeeks + 1 + _nextWeeks,
+          itemBuilder: (_, page) {
+            final now = DateTime.now();
+            return _weekRow(DateTime(now.year, now.month, now.day - (now.weekday - 1) + (page - _pastWeeks) * 7));
+          },
+        ),
+      );
+
+  Widget _weekRow(DateTime monday) {
     final now = DateTime.now();
-    final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
     const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return Row(children: [
       for (var k = 0; k < 7; k++)

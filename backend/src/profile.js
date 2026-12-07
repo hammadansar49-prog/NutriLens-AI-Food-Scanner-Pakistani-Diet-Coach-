@@ -4,7 +4,7 @@ import { ApiError } from './errors.js';
 
 // Choices shown in the Health Profile screen (Figure 4.2) and Section 1.8.
 const GENDERS = ['Male', 'Female'];
-const CONDITIONS = ['Diabetes', 'Hypertension'];
+const CONDITIONS = ['Diabetes', 'Hypertension', 'Obesity'];
 const PREFERENCES = ['Vegetarian', 'Non-vegetarian'];
 const GOALS = ['Weight loss', 'Muscle gain'];
 // UC-03 requires range checks but gives no limits; these are placeholders.
@@ -18,10 +18,20 @@ const SEDENTARY = 1.2;
 // Muscle gain: 250 kcal above, within 200-300 kcal (PMC6680710).
 const GOAL_CHANGE = { 'Weight loss': -500, 'Muscle gain': 250 };
 
-export function dailyCalorieTarget({ age, gender, height_cm, weight_kg, goal }) {
+// Health conditions (Section 1: diabetes, hypertension, obesity; user's request,
+// 2026-12-07) can lower the target further; the largest cut wins:
+// diabetes with BMI 25+: -500 (ADA Standards of Care, 500-750 kcal/day);
+// hypertension with BMI 25+: -500 (2017 ACC/AHA weight loss advice, NHLBI 500 kcal);
+// obesity ticked or BMI 30+: -600 (NICE CG189). Same rule as mobile/lib/api.dart.
+export function dailyCalorieTarget({ age, gender, height_cm, weight_kg, goal, health_conditions = [] }) {
   const resting = 10 * weight_kg + 6.25 * height_cm - 5 * age + (gender === 'Male' ? 5 : -161);
+  const bmi = weight_kg / (height_cm / 100) ** 2;
+  const cuts = [GOAL_CHANGE[goal] ?? 0];
+  if (bmi >= 25 && health_conditions.includes('Diabetes')) cuts.push(-500);
+  if (bmi >= 25 && health_conditions.includes('Hypertension')) cuts.push(-500);
+  if (bmi >= 30 || health_conditions.includes('Obesity')) cuts.push(-600);
   // A loss target never goes below resting energy.
-  return Math.round(Math.max(resting, resting * SEDENTARY + (GOAL_CHANGE[goal] ?? 0)));
+  return Math.round(Math.max(resting, resting * SEDENTARY + Math.min(...cuts)));
 }
 
 function validate(input) {

@@ -204,3 +204,116 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         ),
       );
 }
+
+/// Change email, opened from the account screen. Not in the document; added on
+/// the user's request (2026-12-07). The current password is needed.
+class ChangeEmailScreen extends StatefulWidget {
+  const ChangeEmailScreen({super.key, required this.api, required this.account});
+
+  final Api api;
+  final Account account;
+
+  @override
+  State<ChangeEmailScreen> createState() => _ChangeEmailScreenState();
+}
+
+class _ChangeEmailScreenState extends State<ChangeEmailScreen> {
+  final _email = TextEditingController();
+  final _current = TextEditingController();
+  bool _busy = false, _shown = false;
+  Map<String, String> _fields = {};
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _current.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final email = _email.text.trim();
+    final fields = <String, String>{};
+    if (email.isEmpty) fields['email'] = 'Enter the new email.';
+    if (email.toLowerCase() == widget.account.email) fields['email'] = 'This is already your email.';
+    if (_current.text.isEmpty) fields['current_password'] = 'Enter your current password.';
+    if (fields.isNotEmpty) return setState(() => _fields = fields);
+    setState(() {
+      _busy = true;
+      _fields = {};
+      _error = null;
+    });
+    try {
+      final a = await widget.api.updateAccount(widget.account.name, email, currentPassword: _current.text);
+      if (!mounted) return;
+      showMessage(context, 'Email change saved. Please check your new inbox to confirm it.');
+      Navigator.of(context).pop(a);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.status == 401) return showLogin(context, widget.api);
+      setState(() {
+        _fields = e.fields;
+        _error = e.fields.isEmpty ? e.message : null;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: GlowBackground(
+          child: SafeArea(
+            child: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 28), children: [
+              Row(children: [
+                RoundIconButton(icon: Icons.arrow_back, tooltip: 'Back', onPressed: () => Navigator.of(context).pop()),
+                const SizedBox(width: 14),
+                Text('Change ', style: display(26)),
+                GradientText('email', style: display(26)),
+              ]),
+              const SizedBox(height: 22),
+              SlideIn(
+                child: CardBox(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text('Current email: ${widget.account.email}', style: body(14, color: muted, weight: 600)),
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: LabeledField(
+                        label: 'New email',
+                        child: TextField(
+                          key: const Key('email-new'),
+                          controller: _email,
+                          keyboardType: TextInputType.emailAddress,
+                          autocorrect: false,
+                          style: body(16, weight: 600),
+                          decoration: fieldDecoration(_fields['email'], hint: 'New email', icon: Icons.mail_outline),
+                        ),
+                      ),
+                    ),
+                    LabeledField(
+                      label: 'Current password',
+                      child: TextField(
+                        key: const Key('email-password'),
+                        controller: _current,
+                        obscureText: !_shown,
+                        autocorrect: false,
+                        style: body(16, weight: 600),
+                        decoration: fieldDecoration(_fields['current_password'],
+                            hint: 'Needed to change the email',
+                            icon: Icons.lock_outline,
+                            suffix: passwordToggle(_shown, () => setState(() => _shown = !_shown))),
+                      ),
+                    ),
+                    if (_error != null) ...[const SizedBox(height: 10), ErrorLine(_error!)],
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 18),
+              SlideIn(order: 1, child: PillButton(label: 'Save email', onPressed: _save, busy: _busy)),
+            ]),
+          ),
+        ),
+      );
+}

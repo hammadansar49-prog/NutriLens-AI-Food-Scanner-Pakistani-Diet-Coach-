@@ -5,6 +5,27 @@ import 'package:material_ui/material_ui.dart';
 
 import 'ui.dart';
 
+/// One unit a wheel can show, such as centimetres or feet and inches.
+/// [fromBase] and [toBase] convert between this unit and the stored one.
+class WheelUnit {
+  const WheelUnit({
+    required this.name,
+    required this.min,
+    required this.max,
+    required this.step,
+    required this.text,
+    required this.fromBase,
+    required this.toBase,
+    this.unit,
+  });
+
+  final String name;
+  final num min, max, step;
+  final String Function(num) text;
+  final num Function(num) fromBase, toBase;
+  final String? unit;
+}
+
 /// Opens a scroll wheel with a vibration tick on every step.
 /// [text] writes a value on the wheel; [unit], when given, stays fixed beside
 /// the picked row. Returns the chosen value, or null when the sheet is dismissed.
@@ -17,6 +38,11 @@ Future<num?> showWheelPicker(
   required num initial,
   required String Function(num) text,
   String? unit,
+  // Two or more units: a switch beside the wheel changes between them. The
+  // result is then in the stored unit, and [onUnit] tells which one was left on.
+  List<WheelUnit>? units,
+  int unitIndex = 0,
+  ValueChanged<int>? onUnit,
 }) {
   // Otherwise the keyboard of a text field returns when the sheet closes.
   FocusManager.instance.primaryFocus?.unfocus();
@@ -35,7 +61,17 @@ Future<num?> showWheelPicker(
     ),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
     builder: (_) =>
-        _WheelSheet(title: title, min: min, max: max, step: step, initial: initial, text: text, unit: unit),
+        _WheelSheet(
+            title: title,
+            min: min,
+            max: max,
+            step: step,
+            initial: initial,
+            text: text,
+            unit: unit,
+            units: units,
+            unitIndex: unitIndex,
+            onUnit: onUnit),
   );
 }
 
@@ -48,12 +84,18 @@ class _WheelSheet extends StatefulWidget {
     required this.initial,
     required this.text,
     required this.unit,
+    this.units,
+    this.unitIndex = 0,
+    this.onUnit,
   });
 
   final String title;
   final num min, max, step, initial;
   final String Function(num) text;
   final String? unit;
+  final List<WheelUnit>? units;
+  final int unitIndex;
+  final ValueChanged<int>? onUnit;
 
   @override
   State<_WheelSheet> createState() => _WheelSheetState();
@@ -63,9 +105,34 @@ class _WheelSheetState extends State<_WheelSheet> {
   static const _row = 56.0;
   static const _haptic = MethodChannel('nutrilens/haptic');
 
-  late final int _count = ((widget.max - widget.min) / widget.step).round() + 1;
-  late int _index = ((widget.initial - widget.min) / widget.step).round().clamp(0, _count - 1);
-  late final _scroll = FixedExtentScrollController(initialItem: _index);
+  late int _mode = widget.unitIndex;
+  WheelUnit? get _u => widget.units?[_mode];
+  num get _min => _u?.min ?? widget.min;
+  num get _max => _u?.max ?? widget.max;
+  num get _stepSize => _u?.step ?? widget.step;
+  String _text(num v) => (_u?.text ?? widget.text)(v);
+  String? get _unit => widget.units == null ? widget.unit : _u!.unit;
+
+  int get _count => ((_max - _min) / _stepSize).round() + 1;
+  int _indexOf(num v) => ((v - _min) / _stepSize).round().clamp(0, _count - 1);
+  late int _index = _indexOf(_u == null ? widget.initial : _u!.fromBase(widget.initial));
+  late FixedExtentScrollController _scroll = FixedExtentScrollController(initialItem: _index);
+
+  /// Shows the same height in the other unit.
+  void _switchUnit(int mode) {
+    if (mode == _mode) return;
+    final base = _u!.toBase(_value(_index));
+    final old = _scroll;
+    setState(() {
+      _mode = mode;
+      _index = _indexOf(_u!.fromBase(base));
+      _scroll = FixedExtentScrollController(initialItem: _index);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    widget.onUnit?.call(mode);
+  }
+
+  num get _result => _u == null ? _value(_index) : _u!.toBase(_value(_index));
 
   @override
   void dispose() {
@@ -74,7 +141,7 @@ class _WheelSheetState extends State<_WheelSheet> {
   }
 
   num _value(int i) {
-    final v = widget.min + i * widget.step;
+    final v = _min + i * _stepSize;
     return v == v.roundToDouble() ? v.round() : v;
   }
 
@@ -108,9 +175,37 @@ class _WheelSheetState extends State<_WheelSheet> {
         ),
       );
 
+  /// The units one above the other, beside the middle of the wheel.
+  Widget _unitSwitch() => Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(12)),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 0; i < widget.units!.length; i++)
+            Semantics(
+              button: true,
+              selected: i == _mode,
+              label: widget.units![i].name,
+              child: GestureDetector(
+                key: Key('wheel-unit-${widget.units![i].name}'),
+                onTap: () => _switchUnit(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 52,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(color: i == _mode ? ink : Colors.transparent, borderRadius: BorderRadius.circular(9)),
+                  child: Center(
+                    child: Text(widget.units![i].name,
+                        style: body(13, color: i == _mode ? Colors.white : muted, weight: 800)),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final unit = widget.unit;
+    final unit = _unit;
     final value = _value(_index);
     // Fewer rows on short screens so the Done button stays in view.
     final height = (MediaQuery.sizeOf(context).height * .34).clamp(_row * 3, 300.0);
@@ -129,9 +224,9 @@ class _WheelSheetState extends State<_WheelSheet> {
                 Expanded(
                   child: Semantics(
                     label: widget.title,
-                    value: widget.text(value),
-                    increasedValue: widget.text(_value((_index + 1).clamp(0, _count - 1))),
-                    decreasedValue: widget.text(_value((_index - 1).clamp(0, _count - 1))),
+                    value: _text(value),
+                    increasedValue: _text(_value((_index + 1).clamp(0, _count - 1))),
+                    decreasedValue: _text(_value((_index - 1).clamp(0, _count - 1))),
                     onIncrease: () => _step(1),
                     onDecrease: () => _step(-1),
                     child: ExcludeSemantics(
@@ -161,7 +256,7 @@ class _WheelSheetState extends State<_WheelSheet> {
                             behavior: ScrollConfiguration.of(context)
                                 .copyWith(dragDevices: PointerDeviceKind.values.toSet(), scrollbars: false),
                             child: ListWheelScrollView.useDelegate(
-                              key: const Key('wheel'),
+                              key: ValueKey('wheel-$_mode'),
                               controller: _scroll,
                               itemExtent: _row,
                               diameterRatio: 1.8,
@@ -177,7 +272,7 @@ class _WheelSheetState extends State<_WheelSheet> {
                                     child: AnimatedDefaultTextStyle(
                                       duration: const Duration(milliseconds: 180),
                                       style: on ? display(32) : body(22, color: muted, weight: 600),
-                                      child: Text(widget.text(_value(i))),
+                                      child: Text(_text(_value(i))),
                                     ),
                                   );
                                 },
@@ -195,6 +290,10 @@ class _WheelSheetState extends State<_WheelSheet> {
                     ),
                   ),
                 ),
+                if (widget.units != null) ...[
+                  const SizedBox(width: 8),
+                  Center(child: _unitSwitch()),
+                ],
                 const SizedBox(width: 12),
                 // Scroll indicator: where the value sits in the whole range.
                 Container(
@@ -228,7 +327,7 @@ class _WheelSheetState extends State<_WheelSheet> {
                     child: FittedBox(
                       key: ValueKey(_index),
                       child: Text.rich(TextSpan(children: [
-                        TextSpan(text: widget.text(value), style: display(38)),
+                        TextSpan(text: _text(value), style: display(38)),
                         if (unit != null) TextSpan(text: ' $unit', style: body(17, color: muted, weight: 600)),
                       ])),
                     ),
@@ -238,7 +337,7 @@ class _WheelSheetState extends State<_WheelSheet> {
               _round(Icons.add, 'Increase', 1),
             ]),
             const SizedBox(height: 18),
-            PillButton(label: 'Done', onPressed: () => Navigator.of(context).pop(value)),
+            PillButton(label: 'Done', onPressed: () => Navigator.of(context).pop(_result)),
           ],
         ),
       ),
