@@ -29,9 +29,9 @@ ROOT = Path(__file__).resolve().parent
 API = "https://api.openverse.org/v1/images/"
 LICENSES = "cc0,pdm,by,by-sa"
 QUERIES = {
-    "biryani": ["biryani", "chicken biryani", "pakistani biryani", "beef biryani"],
-    "daal": ["daal", "dal tadka", "dal curry", "lentil curry", "dal fry", "chana dal"],
-    "roti": ["roti", "chapati", "phulka", "tandoori roti"],
+    "biryani": ["chicken biryani", "biryani rice", "mutton biryani", "biryani plate", "hyderabadi biryani", "beef biryani"],
+    "daal": ["dal tadka", "dal curry", "lentil curry", "dal fry", "chana dal", "masoor dal", "moong dal", "dal makhani"],
+    "roti": ["chapati", "phulka", "chapati bread", "tandoori roti", "tawa roti", "whole wheat chapati", "chapatti"],
     "naan": ["naan", "naan bread", "butter naan", "garlic naan"],
     "paratha": ["paratha", "aloo paratha", "lachha paratha", "parantha"],
     "nihari": ["nihari", "nalli nihari", "beef nihari", "nihari pakistan"],
@@ -77,13 +77,13 @@ def main():
         credited = {row["file"] for row in csv.DictReader(f)}
     # A photo without a credit row (from a stopped run) is removed.
     for f in (ROOT / "raw").glob("*/*"):
-        if f"{f.parent.name}/{f.name}" not in credited:
+        if not f.name.startswith(".") and f"{f.parent.name}/{f.name}" not in credited:
             f.unlink()
     seen = {c.split("openverse_")[-1].rsplit(".", 1)[0] for c in credited}
     pool = ThreadPoolExecutor(8)
     for label, queries in QUERIES.items():
         (ROOT / "raw" / label).mkdir(parents=True, exist_ok=True)
-        have = len(list((ROOT / "raw" / label).iterdir()))
+        have = len([f for f in (ROOT / "raw" / label).iterdir() if not f.name.startswith(".")])
         for q in queries:
             for page in range(1, 13):
                 if have >= limit:

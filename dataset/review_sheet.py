@@ -20,7 +20,7 @@ def main():
     out = ROOT / "review"
     out.mkdir(exist_ok=True)
     for label in labels:
-        files = sorted((ROOT / "raw" / label).iterdir())
+        files = sorted(f for f in (ROOT / "raw" / label).iterdir() if not f.name.startswith("."))
         per = COLS * ROWS
         for n in range(0, len(files), per):
             sheet = Image.new("RGB", (COLS * CELL, ROWS * CELL), "white")
