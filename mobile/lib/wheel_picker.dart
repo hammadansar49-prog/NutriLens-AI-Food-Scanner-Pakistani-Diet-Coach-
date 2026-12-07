@@ -221,6 +221,9 @@ class _WheelSheetState extends State<_WheelSheet> {
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 260),
                     switchInCurve: Curves.elasticOut,
+                    // Only the newest number is shown; while scrolling fast the
+                    // old ones would otherwise lie on top of each other.
+                    layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
                     transitionBuilder: (c, a) => ScaleTransition(scale: Tween(begin: .8, end: 1.0).animate(a), child: c),
                     child: FittedBox(
                       key: ValueKey(_index),
