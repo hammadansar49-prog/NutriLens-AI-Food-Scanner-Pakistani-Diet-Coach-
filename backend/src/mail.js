@@ -1,6 +1,5 @@
 import { getAuth } from 'firebase-admin/auth';
 import nodemailer from 'nodemailer';
-import { fileURLToPath } from 'node:url';
 
 // Account emails (password reset, welcome, email change, password changed),
 // sent through Gmail SMTP in the app's colours. Not in the document; added on
@@ -17,8 +16,9 @@ export const mailEnabled = () => transport !== null;
 
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// The logo travels inside the email (cid), so Gmail shows it without loading outside images.
-const LOGO_FILE = fileURLToPath(new URL('../data/mail-logo.png', import.meta.url));
+// The logo is loaded from the project's public GitHub repository. Gmail's phone
+// app showed the inline (cid) picture as a broken image plus an attachment.
+const LOGO_URL = process.env.MAIL_LOGO_URL || 'https://raw.githubusercontent.com/hammadansar49-prog/NutriLens-AI-Food-Scanner-Pakistani-Diet-Coach-/main/backend/data/mail-logo.png';
 const FONT = "'Plus Jakarta Sans','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 // The app's colours (mobile/lib/ui.dart): light page, white cards, green accents.
@@ -44,7 +44,7 @@ function layout({ preview, icon, title, name, paragraphs, action, extra = '', fo
 <tr><td style="background:#ffffff;border-radius:28px;overflow:hidden;box-shadow:0 14px 36px rgba(17,17,20,.07)">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
 <tr><td align="center" bgcolor="${C.mint}" style="background:${C.mint};background-image:linear-gradient(160deg,#C9F2D8 0%,${C.mint} 55%,#ffffff 100%);border-radius:28px 28px 0 0;padding:30px 24px 26px">
-<img src="cid:nutrilens-logo" width="60" height="60" alt="NutriLens" style="display:block;width:60px;height:60px;border:0;border-radius:18px;box-shadow:0 10px 24px rgba(19,128,74,.25)">
+<img src="${LOGO_URL}" width="60" height="60" alt="NutriLens" style="display:block;width:60px;height:60px;border:0;border-radius:18px;box-shadow:0 10px 24px rgba(19,128,74,.25)">
 <div style="margin-top:12px;font-size:26px;font-weight:800;letter-spacing:-.02em;color:${C.ink}">Nutri<span style="color:${C.green}">Lens</span></div>
 <div style="margin-top:2px;font-size:13px;font-weight:600;color:${C.greenText}">Snap your food. Know your nutrition.</div>
 </td></tr>
@@ -71,7 +71,6 @@ async function send(to, subject, text, html) {
     subject,
     text: `${text}\n\nThe NutriLens team`,
     html,
-    attachments: [{ filename: 'nutrilens.png', path: LOGO_FILE, cid: 'nutrilens-logo' }],
   });
 }
 
