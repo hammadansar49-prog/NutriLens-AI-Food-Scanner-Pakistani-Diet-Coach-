@@ -36,5 +36,8 @@ export function check(entity, data) {
 // The key file is named by GOOGLE_APPLICATION_CREDENTIALS. The local emulator needs none.
 export function connect(projectId) {
   const credential = process.env.FIRESTORE_EMULATOR_HOST ? undefined : applicationDefault();
-  return getFirestore(initializeApp({ projectId, ...(credential && { credential }) }));
+  const db = getFirestore(initializeApp({ projectId, ...(credential && { credential }) }));
+  // REST instead of gRPC: gRPC stalls on networks with a broken IPv6 route.
+  db.settings({ preferRest: true });
+  return db;
 }

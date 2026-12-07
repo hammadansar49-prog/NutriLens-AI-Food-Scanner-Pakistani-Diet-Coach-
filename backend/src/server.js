@@ -6,6 +6,8 @@ import { authService } from './auth.js';
 import { connect } from './db.js';
 import { startDiscovery } from './discovery.js';
 import { ApiError } from './errors.js';
+import { accountMail } from './account-mail.js';
+import { firebaseToken } from './firebase-user.js';
 import { imageService, MAX_IMAGE_BYTES } from './images.js';
 import { profileService } from './profile.js';
 
@@ -29,6 +31,10 @@ const routes = {
   'POST /api/auth/register': { run: async (r) => [201, await auth.register(await body(r))] },
   'POST /api/auth/login': { run: async (r) => [200, await auth.login(await body(r))] },
   'POST /api/auth/reset-password': { run: async (r) => (await auth.resetPassword(await body(r)), [204]) },
+  // Account emails in the app's design (backend/src/mail.js), signed in with the Firebase ID token.
+  'POST /api/mail/welcome': { run: async (r) => (await accountMail.welcome(r), [204]) },
+  'POST /api/mail/password-changed': { run: async (r) => (await accountMail.passwordChanged(r), [204]) },
+  'POST /api/mail/change-email': { run: async (r) => (await accountMail.changeEmail(r, await body(r)), [204]) },
   'POST /api/auth/logout': { secure: true, run: async (_, s) => (auth.logout(s), [204]) },
   'GET /api/profile': { secure: true, run: async (_, s) => [200, await profiles.get(s.sub)] },
   'PUT /api/profile': { secure: true, run: async (r, s) => [200, await profiles.save(s.sub, await body(r))] },
@@ -67,7 +73,7 @@ async function handle(req, res) {
   try {
     const route = routes[`${req.method} ${req.url.split('?')[0]}`];
     if (!route) throw new ApiError(404, 'Not found.');
-    [status, data] = await route.run(req, route.secure && auth.authenticate(req.headers.authorization));
+    [status, data] = await route.run(req, route.fb ? await firebaseToken(req) : route.secure && auth.authenticate(req.headers.authorization));
   } catch (e) {
     const known = e instanceof ApiError;
     if (!known) console.error(e);

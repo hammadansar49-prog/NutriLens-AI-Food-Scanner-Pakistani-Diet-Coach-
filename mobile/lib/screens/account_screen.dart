@@ -107,6 +107,38 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  /// Tapping the photo: with a photo, it opens big with a menu
+  /// (change / remove); without one, the gallery opens.
+  Future<void> _photoTap() async {
+    if (_photo == null) return _pickPhoto();
+    final choice = await Navigator.of(context).push<String>(PageRouteBuilder(
+      opaque: false,
+      barrierColor: Colors.black,
+      pageBuilder: (_, _, _) => _PhotoView(photo: _photo!),
+      transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+    ));
+    if (!mounted) return;
+    if (choice == 'change') await _pickPhoto();
+    if (choice == 'remove') await _removePhoto();
+  }
+
+  Future<void> _removePhoto() async {
+    setState(() => _photoBusy = true);
+    try {
+      final a = await widget.api.removePhoto();
+      if (!mounted) return;
+      setState(() {
+        _account = a;
+        _photo = null;
+      });
+      showMessage(context, 'Photo removed.');
+    } on ApiException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
+
   Future<void> _pickPhoto() async {
     if (!await _askGallery() || !mounted) return;
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800, maxHeight: 800, imageQuality: 85);
@@ -179,7 +211,7 @@ class _AccountScreenState extends State<AccountScreen> {
         button: true,
         label: 'Change profile photo',
         child: GestureDetector(
-          onTap: _photoBusy ? null : _pickPhoto,
+          onTap: _photoBusy ? null : _photoTap,
           child: Stack(clipBehavior: Clip.none, children: [
             Container(
               width: 112,
@@ -363,4 +395,55 @@ class _AccountScreenState extends State<AccountScreen> {
       ),
     );
   }
+}
+
+/// The profile photo full screen, with a menu for change and remove
+/// (user's request, 2026-12-08). Pops 'change', 'remove' or nothing.
+class _PhotoView extends StatelessWidget {
+  const _PhotoView({required this.photo});
+
+  final Uint8List photo;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          title: Text('Profile photo', style: body(17, color: Colors.white, weight: 700)),
+          actions: [
+            PopupMenuButton<String>(
+              key: const Key('photo-menu'),
+              icon: const Icon(Icons.more_vert, color: Colors.white),
+              color: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              onSelected: (v) => Navigator.of(context).pop(v),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'change',
+                  child: Row(children: [
+                    const Icon(Icons.photo_library_outlined, color: greenText),
+                    const SizedBox(width: 12),
+                    Text('Change picture', style: body(15, weight: 700)),
+                  ]),
+                ),
+                PopupMenuItem(
+                  value: 'remove',
+                  child: Row(children: [
+                    const Icon(Icons.delete_outline, color: errorText),
+                    const SizedBox(width: 12),
+                    Text('Remove picture', style: body(15, color: errorText, weight: 700)),
+                  ]),
+                ),
+              ],
+            ),
+          ],
+        ),
+        body: Center(
+          child: InteractiveViewer(
+            maxScale: 4,
+            child: Image.memory(photo, fit: BoxFit.contain, width: double.infinity),
+          ),
+        ),
+      );
 }

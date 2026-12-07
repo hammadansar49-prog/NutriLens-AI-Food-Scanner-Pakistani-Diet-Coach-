@@ -450,6 +450,7 @@ class Api {
           ('users/$_uid', {'user_id': _uid, 'name': n, 'email': e}, merge: false, serverTime: ['created_at'])
         ]);
         await _saveSession();
+        unawaited(_backendPost('/api/mail/welcome', const {}, idToken: _idToken));
       });
 
   // UC-02
@@ -491,6 +492,7 @@ class Api {
             ('users/$_uid', {'user_id': _uid, 'name': n, 'email': account.email.toLowerCase()},
                 merge: false, serverTime: ['created_at'])
           ]);
+          unawaited(_backendPost('/api/mail/welcome', const {}, idToken: _idToken));
         }
         await _saveSession();
         return true;
@@ -512,18 +514,23 @@ class Api {
 
   /// The backend sends the reset email with a button (backend/src/mail.js).
   /// False when the backend cannot be reached, so Firebase's own email is used.
-  Future<bool> _backendReset(String email) async {
+  Future<bool> _backendReset(String email) => _backendPost('/api/auth/reset-password', {'email': email});
+
+  /// Posts to the laptop backend. True on success; false when it cannot be
+  /// reached or has no email set up, so the caller can fall back to Firebase.
+  Future<bool> _backendPost(String path, Map<String, Object?> data, {String? idToken}) async {
     final base = baseUrl.isNotEmpty ? baseUrl : await _findBackend();
     try {
       final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
-      final req = await client.postUrl(Uri.parse('$base/api/auth/reset-password'));
+      final req = await client.postUrl(Uri.parse('$base$path'));
       req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({'email': email}));
+      if (idToken != null) req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $idToken');
+      req.write(jsonEncode(data));
       final res = await req.close().timeout(const Duration(seconds: 20));
       final text = await res.transform(utf8.decoder).join();
       client.close();
       if (res.statusCode == 204) return true;
-      if (res.statusCode == 400 || res.statusCode == 429) {
+      if (res.statusCode == 400 || res.statusCode == 409 || res.statusCode == 429) {
         throw ApiException((jsonDecode(text) as Map)['error'] as String? ?? 'Please try again.');
       }
       return false;
@@ -708,8 +715,9 @@ class Api {
           }
           if (newPassword.isNotEmpty) {
             _setTokens(await _authCall('update', {'idToken': _idToken, 'password': newPassword, 'returnSecureToken': true}));
+            unawaited(_backendPost('/api/mail/password-changed', const {}, idToken: _idToken));
           }
-          if (emailChanged) {
+          if (emailChanged && !await _backendPost('/api/mail/change-email', {'new_email': e}, idToken: _idToken)) {
             await _authCall('sendOobCode', {'requestType': 'VERIFY_AND_CHANGE_EMAIL', 'idToken': _idToken, 'newEmail': e});
           }
         }
@@ -729,6 +737,22 @@ class Api {
           ('users/$uid', {'photo_path': 'user_photos/$uid'}, merge: true, serverTime: <String>[]),
         ]);
         cachedPhoto = data;
+        return account();
+      });
+
+  /// Removes the profile photo (user's request, 2026-12-08).
+  Future<Account> removePhoto() => _run(() async {
+        await _send('POST', '$_docs:commit', token: await _token(), json: {
+          'writes': [
+            {'delete': _docName('user_photos/$uid')},
+            {
+              // A field in the mask but not in the data is deleted.
+              'update': {'name': _docName('users/$uid'), 'fields': <String, Object>{}},
+              'updateMask': {'fieldPaths': ['photo_path']},
+            },
+          ]
+        });
+        cachedPhoto = null;
         return account();
       });
 
