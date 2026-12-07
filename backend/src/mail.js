@@ -16,9 +16,9 @@ export const mailEnabled = () => transport !== null;
 
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// The logo is loaded from the project's public GitHub repository. Gmail's phone
+// The logo is loaded from the project's public GitHub repository through the jsDelivr CDN. Gmail's phone
 // app showed the inline (cid) picture as a broken image plus an attachment.
-const LOGO_URL = process.env.MAIL_LOGO_URL || 'https://raw.githubusercontent.com/hammadansar49-prog/NutriLens-AI-Food-Scanner-Pakistani-Diet-Coach-/main/backend/data/mail-logo.png';
+const LOGO_URL = process.env.MAIL_LOGO_URL || 'https://cdn.jsdelivr.net/gh/hammadansar49-prog/NutriLens-AI-Food-Scanner-Pakistani-Diet-Coach-@main/backend/data/mail-logo.png';
 const FONT = "'Plus Jakarta Sans','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 // The app's colours (mobile/lib/ui.dart): light page, white cards, green accents.
@@ -72,6 +72,7 @@ async function send(to, subject, text, html) {
     text: `${text}\n\nThe NutriLens team`,
     html,
   });
+  console.log(`${new Date().toLocaleTimeString()} email sent: ${subject}`);
 }
 
 /** Sends the reset email. Does nothing for an email that is not registered. */
