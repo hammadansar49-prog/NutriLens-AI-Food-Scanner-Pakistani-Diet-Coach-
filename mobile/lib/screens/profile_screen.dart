@@ -4,7 +4,7 @@ import '../api.dart';
 import '../ui.dart';
 import '../wheel_picker.dart';
 
-/// UC-03 and the log-out part of FR-02 (Figure 4.2b).
+/// UC-03 (Figure 4.2b). Log out is on the account screen (user's request).
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.api});
 
@@ -101,18 +101,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Future<void> _logOut() async {
-    setState(() => _busy = true);
-    try {
-      await widget.api.logout();
-      if (mounted) showLogin(context, widget.api);
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   void _toHome() => showHome(context, widget.api);
 
   static String _feetText(num inches) => '${inches ~/ 12} ft ${(inches % 12).round()} in';
@@ -203,9 +191,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
       'Height',
       cm == null ? null : _feet ? _feetText((cm / 2.54).round()) : '${cm.round()}',
       _feet ? null : 'cm',
-      () => _feet
-          ? _wheel('Height', 40, 98, 1, (cm ?? 165) / 2.54, null, _feetText, (v) => _heightCm = (v * 25.4).round() / 10)
-          : _wheel('Height', 100, 250, 1, cm ?? 165, 'cm', (v) => '$v', (v) => _heightCm = v),
+      () async {
+        final v = await showWheelPicker(context,
+            title: 'Height',
+            min: 100,
+            max: 250,
+            step: 1,
+            initial: cm ?? 165,
+            text: (v) => '$v',
+            units: [
+              WheelUnit(name: 'cm', min: 100, max: 250, step: 1, unit: 'cm', text: (v) => '$v', fromBase: (c) => c, toBase: (c) => c),
+              WheelUnit(
+                  name: 'ft',
+                  min: 40,
+                  max: 98,
+                  step: 1,
+                  text: _feetText,
+                  fromBase: (c) => c / 2.54,
+                  toBase: (i) => (i * 25.4).round() / 10),
+            ],
+            unitIndex: _feet ? 1 : 0,
+            onUnit: (i) => setState(() => _feet = i == 1));
+        if (v != null && mounted) setState(() => _heightCm = v);
+      },
       extra: unitSwitch,
     );
   }
@@ -352,7 +360,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Icons.favorite_border,
           'Health conditions',
           Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final c in const ['Diabetes', 'Hypertension'])
+            for (final c in const ['Diabetes', 'Hypertension', 'Obesity'])
               _chip(c, _conditions.contains(c), () => _conditions.contains(c) ? _conditions.remove(c) : _conditions.add(c)),
             _chip('None', _conditions.isEmpty, _conditions.clear),
           ]),
@@ -371,8 +379,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _goalCard('Muscle gain', Icons.trending_up, 'Higher daily target'),
           ]),
         ),
+        const SizedBox(height: 14),
+        _card(4, Icons.local_fire_department_outlined, 'Your daily calories', _calories()),
         if (_error != null) ErrorLine(_error!),
       ]);
+
+  /// Updates as the details above change (Section 2.2, Mifflin-St Jeor).
+  Widget _calories() {
+    if (_age == null || _heightCm == null || _weightKg == null) {
+      return Text('Enter your age, height and weight to see how many calories you need each day.',
+          style: body(14, color: muted));
+    }
+    final c = calorieBreakdown(
+        age: _age!, gender: _gender, heightCm: _heightCm!, weightKg: _weightKg!, goal: _goal, conditions: _conditions.toList());
+    final lines = <String>[
+      'Resting energy: ${c.resting} kcal (age, gender, height, weight)',
+      'Daily activity (sedentary x1.2): ${(c.resting * 1.2).round()} kcal',
+      ...c.notes,
+      '$_preference: no change to calories, used for diet suggestions',
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        GradientText('${c.daily}', style: display(34)),
+        const SizedBox(width: 6),
+        Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('kcal / day', style: body(14, color: muted, weight: 700))),
+      ]),
+      const SizedBox(height: 8),
+      for (final l in lines)
+        Padding(padding: const EdgeInsets.only(top: 3), child: Text('• $l', style: body(13, color: muted))),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -425,7 +461,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                     ),
-                    // Save and log out stay in view while the form scrolls.
+                    // Save stays in view while the form scrolls.
                     DecoratedBox(
                       decoration: const BoxDecoration(
                         color: Color(0xE6F6F5F3),
@@ -437,13 +473,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                             PillButton(label: 'Save Profile', onPressed: _save, busy: _busy),
-                            // Centered, so only the words are tappable, not the whole row.
-                            Center(child: TextButton.icon(
-                              key: const Key('logout'),
-                              onPressed: _busy ? null : _logOut,
-                              icon: const Icon(Icons.logout, color: errorText, size: 20),
-                              label: Text('Log Out', style: body(16, color: errorText, weight: 700)),
-                            )),
+                            const SizedBox(height: 8),
                           ]),
                         ),
                       ),

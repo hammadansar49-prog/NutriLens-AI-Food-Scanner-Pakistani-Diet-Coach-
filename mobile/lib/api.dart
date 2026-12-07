@@ -63,14 +63,60 @@ class HealthProfile {
       };
 }
 
-// Section 2.2: Mifflin-St Jeor, sedentary (x1.2), with the goal change the user
-// asked for (-500 kcal for weight loss, +250 kcal for muscle gain). A loss
-// target never goes below resting energy. Same rule as backend/src/profile.js.
-num _dailyCalorieTarget(HealthProfile p) {
-  final resting = 10 * p.weightKg! + 6.25 * p.heightCm! - 5 * p.age! + (p.gender == 'Male' ? 5 : -161);
-  final change = {'Weight loss': -500, 'Muscle gain': 250}[p.goal] ?? 0;
-  return (resting * 1.2 + change < resting ? resting : resting * 1.2 + change).round();
+// Section 2.2: Mifflin-St Jeor from age, gender, height and weight, sedentary
+// (x1.2), with the goal change the user asked for (-500 kcal for weight loss,
+// +250 kcal for muscle gain). The health conditions of the document (Section 1:
+// diabetes, hypertension, obesity) can lower it further (user's request,
+// 2026-12-07); the largest cut wins, they are not added up:
+// - Diabetes with BMI 25+: -500 (ADA Standards of Care: 500-750 kcal/day less
+//   for overweight people with type 2 diabetes).
+// - Hypertension with BMI 25+: -500 (2017 ACC/AHA guideline: weight loss for
+//   overweight adults with high blood pressure; 500 kcal/day per NHLBI).
+// - Obesity, ticked or BMI 30+: -600 (NICE CG189: a 600 kcal/day deficit).
+// Vegetarian or not does not change calories; it shapes the diet suggestions.
+// A target never goes below resting energy. Same rule as backend/src/profile.js.
+num _dailyCalorieTarget(HealthProfile p) => calorieTarget(
+    age: p.age!, gender: p.gender, heightCm: p.heightCm!, weightKg: p.weightKg!, goal: p.goal, conditions: p.healthConditions);
+
+class CalorieBreakdown {
+  CalorieBreakdown(this.resting, this.daily, this.change, this.bmi, this.notes);
+  final int resting, daily, change;
+  final double bmi;
+  /// One line per rule that was looked at, in words.
+  final List<String> notes;
 }
+
+CalorieBreakdown calorieBreakdown(
+    {required num age, required String gender, required num heightCm, required num weightKg, required String goal, required List<String> conditions}) {
+  final resting = 10 * weightKg + 6.25 * heightCm - 5 * age + (gender == 'Male' ? 5 : -161);
+  final bmi = (weightKg / ((heightCm / 100) * (heightCm / 100))).toDouble();
+  final b = bmi.toStringAsFixed(1);
+  final goalChange = {'Weight loss': -500, 'Muscle gain': 250}[goal] ?? 0;
+  var change = goalChange;
+  final notes = <String>['$goal: ${goalChange > 0 ? '+' : ''}$goalChange kcal'];
+  void cut(String why, int kcal) {
+    notes.add('$why: $kcal kcal');
+    if (kcal < change) change = kcal;
+  }
+  for (final c in const ['Diabetes', 'Hypertension']) {
+    if (!conditions.contains(c)) continue;
+    if (bmi >= 25) {
+      cut('$c with BMI $b', -500);
+    } else {
+      notes.add('$c: BMI $b is under 25, so no extra cut');
+    }
+  }
+  if (conditions.contains('Obesity') || bmi >= 30) {
+    cut(conditions.contains('Obesity') ? 'Obesity' : 'BMI $b (obesity range)', -600);
+  }
+  if (change != goalChange) notes.add('Largest cut used: $change kcal');
+  final daily = resting * 1.2 + change < resting ? resting : resting * 1.2 + change;
+  return CalorieBreakdown(resting.round(), daily.round(), change, bmi, notes);
+}
+
+num calorieTarget(
+        {required num age, required String gender, required num heightCm, required num weightKg, required String goal, required List<String> conditions}) =>
+    calorieBreakdown(age: age, gender: gender, heightCm: heightCm, weightKg: weightKg, goal: goal, conditions: conditions).daily;
 
 /// Account details. Not in the document; added on the user's request.
 class Account {
