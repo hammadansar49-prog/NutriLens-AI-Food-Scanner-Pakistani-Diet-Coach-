@@ -19,14 +19,14 @@ const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
 
 // The logo travels inside the email (cid), so Gmail shows it without loading outside images.
 const LOGO_FILE = fileURLToPath(new URL('../data/mail-logo.png', import.meta.url));
-const FONT = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+const FONT = "'Plus Jakarta Sans','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 // The app's colours (mobile/lib/ui.dart): light page, white cards, green accents.
 const C = { page: '#F6F5F3', ink: '#111114', text: '#3E3E46', muted: '#6E6E76', soft: '#F1EFEC', mint: '#E6F7EC', mintLine: '#C9F2D8', green: '#1FA463', greenLight: '#6EDB9A', greenText: '#13804A' };
 
 const button = (link, label) => `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto"><tr>
-<td align="center" bgcolor="${C.green}" style="border-radius:16px;background:${C.green};background-image:linear-gradient(135deg,${C.greenLight} 0%,${C.green} 100%);box-shadow:0 10px 24px rgba(31,164,99,.30)">
-<a href="${link}" target="_blank" style="display:block;padding:17px 52px;font-family:${FONT};font-size:17px;font-weight:800;color:#ffffff;text-decoration:none;border-radius:16px">${label}</a></td></tr></table>`;
+<td align="center" bgcolor="${C.green}" style="border-radius:99px;background:${C.green};background-image:linear-gradient(135deg,${C.greenLight} 0%,${C.green} 100%);box-shadow:0 10px 24px rgba(31,164,99,.30)">
+<a href="${link}" target="_blank" style="display:block;padding:17px 52px;font-family:${FONT};font-size:17px;font-weight:800;color:#ffffff;text-decoration:none;border-radius:99px">${label}</a></td></tr></table>`;
 
 const note = (title, text) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.mint};border:1px solid ${C.mintLine};border-radius:16px"><tr>
 <td style="padding:15px 18px;font-size:14px;line-height:1.6;color:#2F5D44"><b>${title}</b><br>${text}</td></tr></table>`;
@@ -41,15 +41,15 @@ function layout({ preview, icon, title, name, paragraphs, action, extra = '', fo
 <div style="display:none;max-height:0;overflow:hidden">${preview}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page};background-image:radial-gradient(ellipse at top,#DDF5E6 0%,${C.page} 55%)"><tr><td align="center" style="padding:34px 14px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
-<tr><td align="center" style="padding-bottom:22px">
-<img src="cid:nutrilens-logo" width="64" height="64" alt="NutriLens" style="display:block;width:64px;height:64px;border:0;border-radius:18px;box-shadow:0 10px 24px rgba(17,17,20,.14)">
-<div style="margin-top:12px;font-size:24px;font-weight:800;letter-spacing:-.02em;color:${C.ink}">Nutri<span style="color:${C.green}">Lens</span></div>
-<div style="margin-top:2px;font-size:13px;color:${C.muted}">Snap your food. Know your nutrition.</div>
-</td></tr>
-<tr><td style="background:#ffffff;border-radius:26px;box-shadow:0 14px 36px rgba(17,17,20,.07)">
+<tr><td style="background:#ffffff;border-radius:28px;overflow:hidden;box-shadow:0 14px 36px rgba(17,17,20,.07)">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-<tr><td style="padding:34px 34px 4px">
-<table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" width="52" height="52" style="width:52px;height:52px;border-radius:16px;background:${C.mint};font-size:26px;line-height:52px">${icon}</td></tr></table>
+<tr><td align="center" bgcolor="${C.mint}" style="background:${C.mint};background-image:linear-gradient(160deg,#C9F2D8 0%,${C.mint} 55%,#ffffff 100%);border-radius:28px 28px 0 0;padding:30px 24px 26px">
+<img src="cid:nutrilens-logo" width="60" height="60" alt="NutriLens" style="display:block;width:60px;height:60px;border:0;border-radius:18px;box-shadow:0 10px 24px rgba(19,128,74,.25)">
+<div style="margin-top:12px;font-size:26px;font-weight:800;letter-spacing:-.02em;color:${C.ink}">Nutri<span style="color:${C.green}">Lens</span></div>
+<div style="margin-top:2px;font-size:13px;font-weight:600;color:${C.greenText}">Snap your food. Know your nutrition.</div>
+</td></tr>
+<tr><td style="padding:28px 34px 4px">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" width="52" height="52" style="width:52px;height:52px;border-radius:16px;background:${C.page};border:1px solid ${C.mintLine};font-size:26px;line-height:52px">${icon}</td></tr></table>
 <div style="margin-top:18px;font-size:24px;line-height:1.3;font-weight:800;letter-spacing:-.01em;color:${C.ink}">${title}</div>
 <p style="margin:14px 0 0;font-size:16px;line-height:1.65;color:${C.text}">Hi <b>${n}</b>,</p>
 ${paragraphs.map((p) => `<p style="margin:8px 0 0;font-size:16px;line-height:1.65;color:${C.text}">${p}</p>`).join('')}

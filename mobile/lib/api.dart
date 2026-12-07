@@ -877,6 +877,22 @@ class Api {
         return account();
       });
 
+  /// Removes the profile photo (user's request, 2026-12-08).
+  Future<Account> removePhoto() => _run(() async {
+        await _send('POST', '$_docs:commit', token: await _token(), json: {
+          'writes': [
+            {'delete': _docName('user_photos/$uid')},
+            {
+              // A field in the mask but not in the data is deleted.
+              'update': {'name': _docName('users/$uid'), 'fields': <String, Object>{}},
+              'updateMask': {'fieldPaths': ['photo_path']},
+            },
+          ]
+        });
+        cachedPhoto = null;
+        return account();
+      });
+
   /// The profile photo's bytes, or null when there is none.
   Future<Uint8List?> photo() async {
     try {
