@@ -162,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       if (!await Permission.notification.isDenied || !mounted) return;
       final ok = await _explain(Icons.notifications_active_outlined, 'Allow notifications',
-          'NutriLens will send you meal reminders and health alerts. Please allow notifications on the next screen.');
+          'NutriLens will alert you when a meal takes you over your calorie target or fat limit. Please allow notifications on the next screen.');
       if (ok) await Permission.notification.request();
     } on Object {
       // Not available on this device.

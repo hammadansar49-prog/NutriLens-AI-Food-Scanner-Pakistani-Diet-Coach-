@@ -116,7 +116,7 @@ The design is light and friendly so food tracking feels easy, not clinical.
 - **Food result** (FR-05 to FR-09): the food photo, the recognised dish with a confidence bar, "Change food" (a searchable list when the model is unsure), Small / Medium / Large portion with a gram adjuster, and a calories, protein, carbs and fat card.
 - **Daily log** (FR-10, FR-11): eaten, target and left at the top, then Breakfast, Lunch, Dinner and Snack sections.
 - **Diet coach** (FR-13): a green "Today's focus" card and personal suggestions based on the profile and meals.
-- **Health alerts** (FR-14, FR-15): calorie target crossed, high fat intake and meal reminders.
+- **Health alerts** (FR-14, FR-15): calorie target crossed and high fat intake, in the app and as phone notifications.
 
 Below 60% confidence the result screen asks the user to check the dish. On the test photos, 27% are flagged this way and the rest are right 96.8% of the time.
 
