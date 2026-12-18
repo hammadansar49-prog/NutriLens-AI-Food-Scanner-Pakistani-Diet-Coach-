@@ -24,6 +24,10 @@
   - Localized nutrition database: compiling nutrient values
 - Planned, do not build at this stage: CNN training, portion estimation and nutrition analysis, recommendation engine and alerts, insights, testing and deployment
 
+## AI model status (read first)
+- `docs/ai-model-progress.md` records the AI work of 2026-12-18 and 19: datasets (253,027 photos downloaded), the MobileNetV2 vs EfficientNetB0 comparison, and the final model (EfficientNetB0, 48 dishes, 100,139 photos, 88.2% test accuracy) with what is still to do
+- Datasets, features and `.keras` models are on the laptop only, not in git
+
 ## Reference points
 - Functional requirements: Table 3.3 (FR-01 to FR-15); use cases UC-01 to UC-11
 - Screens: Figures 4.2 to 4.5. Database: Table 3.17 and Figure 4.12 (ERD)
