@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file=.env src/server.js",
-    "import-foods": "node --env-file=.env src/import-foods.js"
+    "import-foods": "node --env-file=.env src/import-foods.js",
+    "test": "node --test test/"
   },
   "dependencies": {
     "firebase-admin": "^14.5.1",

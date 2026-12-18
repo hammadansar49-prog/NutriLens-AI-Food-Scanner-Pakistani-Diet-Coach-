@@ -10,7 +10,7 @@ const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // The CNN's labels (dataset/labels.txt) and the food items they stand for.
 // The first item is the default; the others are offered as corrections (UC-05, 5a).
-const LABEL_FOODS = {
+export const LABEL_FOODS = {
   biryani: ['pk-chicken-biryani', 'fdc-2706490', 'fdc-2708985'],
   daal: ['pk-daal'],
   roti: ['pk-fct-19'],
@@ -20,16 +20,45 @@ const LABEL_FOODS = {
   kofta: ['pk-kofta'],
   fish_curry: ['pk-fish-curry'],
   chana_masala: ['pk-chana'],
+  chicken_curry: ['fdc-2706437', 'pk-chicken-karahi', 'pk-beef-korma', 'pk-aloo-gosht'],
+  palak_paneer: ['fdc-2709631'],
+  puri_bhaji: ['fdc-2707714'],
+  fried_rice: ['fdc-2708952'],
+  samosa: ['fdc-2708730'],
+  pakoda: ['fdc-2710066'],
+  chicken_wings: ['fdc-2706056'],
+  french_fries: ['fdc-2709456'],
+  kheer: ['fdc-2705685'],
+  phirni: ['fdc-2705686'],
+  besan_laddu: ['fdc-2710351'],
+  chai: ['fdc-2710506'],
+  chaas: ['fdc-2705393'],
+  omelette: ['fdc-2707198'],
+  pizza: ['fdc-2708614'],
+  hamburger: ['fdc-2706920'],
+  club_sandwich: ['fdc-2706993'],
+  grilled_sandwich: ['fdc-2705801'],
+  spring_rolls: ['fdc-2708700'],
+  ice_cream: ['fdc-2705629'],
+  donuts: ['fdc-2708062'],
+  chocolate_cake: ['fdc-2707866'],
+  bhindi_masala: ['fdc-2709947'],
   // Nearest dishes in the database; the user confirms or corrects (FR-07).
-  chicken_curry: ['pk-chicken-karahi', 'pk-beef-korma', 'pk-aloo-gosht'],
+  aloo_gobi: ['fdc-2710067'],
+  aloo_mutter: ['fdc-2710067'],
+  dal_khichdi: ['fdc-2707432', 'pk-daal'],
   rajma_chawal: ['pk-lobia', 'pk-plain-rice'],
-  // Labels not listed have no item in the database yet: the user picks one from the list.
+  // No item in the database yet (UC-07, 1a): seekh kebab, anda curry, chole bhature,
+  // pani puri, papdi chaat, kathi rolls, jalebi, gulab jamun, gajar ka halwa, rasgulla,
+  // kulfi, falooda. The user picks an item from the list.
 };
 // Below this confidence the result screen asks the user to check the item
 // (UC-05, 5a: "the confidence is low"). The document gives no number.
 const LOW_CONFIDENCE = 0.6;
 // Items without meat, for vegetarian users' suggestions.
-const VEGETARIAN = new Set(['fdc-2708985', 'pk-fct-19', 'fdc-2707613', 'pk-fct-20', 'pk-daal', 'pk-chana', 'pk-chana-daal', 'pk-mash-daal', 'pk-lobia', 'pk-plain-rice', 'pk-vegetable-rice', 'pk-baingan']);
+const VEGETARIAN = new Set(['fdc-2708985', 'pk-fct-19', 'fdc-2707613', 'pk-fct-20', 'pk-daal', 'pk-chana', 'pk-chana-daal', 'pk-mash-daal', 'pk-lobia', 'pk-plain-rice', 'pk-vegetable-rice', 'pk-baingan',
+  'fdc-2709631', 'fdc-2707714', 'fdc-2708952', 'fdc-2708730', 'fdc-2710066', 'fdc-2709456', 'fdc-2705685', 'fdc-2705686', 'fdc-2710351',
+  'fdc-2710506', 'fdc-2705393', 'fdc-2705801', 'fdc-2708700', 'fdc-2705629', 'fdc-2708062', 'fdc-2707866', 'fdc-2710067', 'fdc-2709947', 'fdc-2707432']);
 // WHO healthy diet fact sheet (document reference [1]): total fat under 30% of
 // energy intake, salt under 5 g a day, at least 400 g of fruit and vegetables.
 const WHO_FAT_SHARE = 0.3;

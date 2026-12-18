@@ -75,12 +75,42 @@ Model labels newly linked to food items that were already in the database: kofta
 fish curry, chana masala, chicken curry (offered as karahi, korma or aloo gosht for
 the user to choose) and rajma chawal (lobia and plain rice). No nutrition value was added.
 
+## Work of 19 December 2026 (after the training)
+Checked against the whole document (FR-01 to FR-15, UC-01 to UC-11, non-functional
+requirements, Tables 3.16 and 3.17). The code for every FR already exists on `other60%`.
+
+1. **AI service speed (non-functional: result "within a few seconds").** On this laptop,
+   TensorFlow took about 8 s for one photo but 0.07 s for two. `ai/service.py` now sends
+   the photo twice and uses the first answer: **about 0.09 s per photo**.
+2. **End-to-end check** (photo, AI service, backend `recognize`, nutrition): biryani, roti,
+   palak paneer and aloo paratha recognised with their calories; jalebi recognised but has no
+   nutrition item yet (UC-07, 1a); a samosa photo read as papdi chaat at 18% was flagged
+   "please check" and Samosa offered from the top 3 (UC-05, 5a). On 30 held-out Khana photos:
+   28 right, the other 2 had the right dish in the top 3.
+3. **Confidence threshold:** kept at 0.6. On the 12,501 test photos: 26.9% are flagged
+   "please check"; the rest are right 96.8% of the time.
+4. **Nutrition database: 25 to 50 items.** 25 new items from USDA FoodData Central, FNDDS
+   2021-2023 (released 2024-10-31), each with its fdcId, nutrients per 100 g and an FNDDS
+   portion. Loaded into Firestore (`loaded: 50`). The FNDDS file is in
+   `dataset/external/fndds/` (not in git).
+   - 36 of the 48 dishes now lead to a food item (`LABEL_FOODS` in `backend/src/meals.js`).
+   - Nearest items, for the user to confirm: aloo gobi and aloo mutter (vegetable curry),
+     dal khichdi (lentil curry with rice), rajma chawal (lobia and rice), chicken curry
+     (USDA chicken curry first, then karahi, korma, aloo gosht).
+   - No item yet (USDA and the Pakistani paper have none): seekh kebab, anda curry,
+     chole bhature, pani puri, papdi chaat, kathi rolls, jalebi, gulab jamun,
+     gajar ka halwa, rasgulla, kulfi, falooda.
+5. **Screen sizes:** `mobile/test/screen_sizes_test.dart` draws Onboarding, Log in and Sign up
+   with the real font on 320x568, 360x800 and 430x932 phones: **9 of 9 pass**. Screens after
+   log in need a signed-in account and were not tested this way.
+6. **Unit tests:** `backend/test/unit.test.js` (`npm test`), **7 of 7 pass**: nutrient scaling,
+   daily target, entity checks, photo type, food item values, labels to food items.
+
 ## Still to do
-1. Test the whole app on the phone with the new model: photo, recognition, correction,
-   log, graphs (FR-05 to FR-15).
-2. Nutrition values for the new dishes (jalebi, samosa, pizza and others), from real sources only.
+1. Test the whole app on a phone with the new model: photo, recognition, correction,
+   log, graphs, coach, alerts (FR-05 to FR-15), and the screens after log in on a small phone.
+2. Nutrition values for the 12 dishes that have none (list above), from real sources only.
 3. Own photos of nihari, karahi and aloo gosht (300 to 500 each).
-4. The confidence score is lower now (label smoothing). The app's "please check" level
-   (`LOW_CONFIDENCE = 0.6` in `meals.js`) may need changing; the document gives no number.
+4. Integration and user testing (Table 3.16), and deployment (backend on Render).
 5. Better accuracy (80 to 85% on all dishes, 90%+ on 48) needs fine-tuning on a GPU, for example
    Google Colab. Colab is not in the document, so ask the user first.

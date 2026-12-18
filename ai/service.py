@@ -28,7 +28,10 @@ MAX_BYTES = 10 * 1024 * 1024
 
 def classify(data):
     img = Image.open(io.BytesIO(data)).convert("RGB").resize((SIZE, SIZE))
-    probs = MODEL.predict(np.asarray(img, dtype="float32")[None], verbose=0)[0]
+    x = np.asarray(img, dtype="float32")[None]
+    # On this CPU, TensorFlow takes about 8 s for a batch of one photo but well under
+    # a second for two, so the photo is sent twice and the first answer is used.
+    probs = MODEL.predict_on_batch(np.concatenate([x, x]))[0]
     order = probs.argsort()[::-1]
     top = [{"label": LABELS[i], "confidence": round(float(probs[i]), 4)} for i in order[:3]]
     return {"label": top[0]["label"], "confidence": top[0]["confidence"], "top": top}
