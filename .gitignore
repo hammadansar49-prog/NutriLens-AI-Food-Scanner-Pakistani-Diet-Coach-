@@ -12,3 +12,6 @@ dataset/raw/*/*
 dataset/review/
 ai/model/*.keras
 *.apk
+dataset/external/
+ai/features/
+ai/*.log
