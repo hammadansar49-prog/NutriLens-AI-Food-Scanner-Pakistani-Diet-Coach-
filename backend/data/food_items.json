@@ -548,5 +548,49 @@
     "carbs_per_100g": 18.6,
     "fat_per_100g": 3.5,
     "source": "USDA FoodData Central 2707432, Lentil curry with rice (FNDDS 2021-2023, released 2024-10-31); portion: same entry, 1 cup"
+  },
+  {
+    "food_id": "indb-bfp199",
+    "name": "Seekh Kebab (mutton)",
+    "category": "Meat",
+    "standard_portion_g": 45,
+    "calories_per_100g": 134,
+    "protein_per_100g": 11.25,
+    "carbs_per_100g": 3.11,
+    "fat_per_100g": 8.43,
+    "source": "Indian Nutrient Databank (INDB, Vijayakumar et al., Current Developments in Nutrition 2024, github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-), BFP199 Mutton seekh kebab; portion: INDB serving, 1 kebab"
+  },
+  {
+    "food_id": "indb-bfp240",
+    "name": "Anda Curry (Egg curry)",
+    "category": "Eggs",
+    "standard_portion_g": 152,
+    "calories_per_100g": 118,
+    "protein_per_100g": 5.38,
+    "carbs_per_100g": 4.03,
+    "fat_per_100g": 8.81,
+    "source": "Indian Nutrient Databank (INDB, Vijayakumar et al., Current Developments in Nutrition 2024, github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-), BFP240 Egg curry (Anda curry); portion: INDB serving, 1 bowl"
+  },
+  {
+    "food_id": "indb-asc149",
+    "name": "Kathi Roll (paneer)",
+    "category": "Snacks",
+    "standard_portion_g": 148,
+    "calories_per_100g": 286,
+    "protein_per_100g": 6.92,
+    "carbs_per_100g": 20.1,
+    "fat_per_100g": 19.55,
+    "source": "Indian Nutrient Databank (INDB, Vijayakumar et al., Current Developments in Nutrition 2024, github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-), ASC149 Paneer kaathi roll; portion: INDB serving, 1 kaathi roll"
+  },
+  {
+    "food_id": "indb-asc295",
+    "name": "Gajar ka Halwa",
+    "category": "Sweets",
+    "standard_portion_g": 168,
+    "calories_per_100g": 173,
+    "protein_per_100g": 3.11,
+    "carbs_per_100g": 18.53,
+    "fat_per_100g": 9.73,
+    "source": "Indian Nutrient Databank (INDB, Vijayakumar et al., Current Developments in Nutrition 2024, github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-), ASC295 Carrot halwa (Gajar ka halwa); portion: INDB serving, 1 bowl"
   }
 ]

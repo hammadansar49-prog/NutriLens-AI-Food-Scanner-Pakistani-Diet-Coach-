@@ -18,7 +18,7 @@ This is a Final Year Project. The `main` branch holds the **40%** stage. This br
 | 1. Snap | 2. Recognise | 3. Measure | 4. Guide |
 |---|---|---|---|
 | Take or upload a photo of the meal | A CNN model identifies the Pakistani dish | Portion size, calories, protein, carbs and fat | Insights, diet tips and health alerts |
-| ✅ Working | ✅ Working (88.2% accuracy, 48 dishes) | ✅ Working (50 food items) | ✅ Working |
+| ✅ Working | ✅ Working (88.2% accuracy, 48 dishes) | ✅ Working (54 food items) | ✅ Working |
 
 ## Progress
 
@@ -30,7 +30,7 @@ This is a Final Year Project. The `main` branch holds the **40%** stage. This br
 | Backend API and database schema | ✅ Working |
 | Food image dataset (100,139 photos, 48 dishes) | ✅ Done |
 | CNN training and evaluation (EfficientNetB0, 88.2% test accuracy) | ✅ Done |
-| Localized nutrition database (50 food items, 36 of 48 dishes covered) | 🟡 12 dishes still without values |
+| Localized nutrition database (54 food items, 41 of 48 dishes covered) | 🟡 7 dishes still without values |
 | Portion and nutrition analysis, daily log, insights | ✅ Working |
 | Recommendations and health alerts | ✅ Working |
 | Unit tests (backend 7, screen sizes 9) | ✅ Passing |

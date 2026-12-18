@@ -106,10 +106,25 @@ requirements, Tables 3.16 and 3.17). The code for every FR already exists on `ot
 6. **Unit tests:** `backend/test/unit.test.js` (`npm test`), **7 of 7 pass**: nutrient scaling,
    daily target, entity checks, photo type, food item values, labels to food items.
 
+## Nutrition database: 54 items (19 December 2026)
+4 more items from the Indian Nutrient Databank (INDB; Vijayakumar et al., Current Developments
+in Nutrition 2024; github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-), file in
+`dataset/external/indb/`: seekh kebab (mutton), anda curry, kathi roll (paneer), gajar ka halwa,
+each with INDB's own serving size. Chole bhature now leads to chana and puri.
+**41 of the 48 dishes** now lead to a food item. Loaded into Firestore (`loaded: 54`).
+
+Left out on purpose: INDB counts all frying oil or syrup, so its gulab jamun (one piece
+157 g, 918 kcal), bhatura (1,155 kcal), rasgulla (one piece 342 g) and kulfi (270 g) are
+not realistic. Still without an item: pani puri, papdi chaat, jalebi, gulab jamun,
+rasgulla, kulfi, falooda (the app lets the user pick an item, UC-07 1a).
+
+Code check: `flutter analyze` no issues; unused "coming soon" widgets removed. The only
+"coming soon" left is the user's own daily target link on Home (not in the document).
+
 ## Still to do
 1. Test the whole app on a phone with the new model: photo, recognition, correction,
    log, graphs, coach, alerts (FR-05 to FR-15), and the screens after log in on a small phone.
-2. Nutrition values for the 12 dishes that have none (list above), from real sources only.
+2. Nutrition values for the 7 dishes that have none (list above), from real sources only.
 3. Own photos of nihari, karahi and aloo gosht (300 to 500 each).
 4. Integration and user testing (Table 3.16), and deployment (backend on Render).
 5. Better accuracy (80 to 85% on all dishes, 90%+ on 48) needs fine-tuning on a GPU, for example
