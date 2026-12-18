@@ -6,7 +6,7 @@
 
 NutriLens is a mobile app that recognises Pakistani dishes from a photo, works out their calories and nutrients, and gives the user personal diet advice and health alerts. Popular apps such as MyFitnessPal and Google Fit are built around Western food and miss home-cooked meals like biryani, nihari and daal. NutriLens is built for them.
 
-This is a Final Year Project. The repository holds the first **40%** of the work: the parts that are built and working. The remaining **60%** already has its screens and buttons in the app, marked **Coming soon**.
+This is a Final Year Project. The `main` branch holds the **40%** stage. This branch (`other60%`) carries the work after it: food recognition with a trained CNN, nutrition analysis, the daily log, insights, the diet coach and health alerts.
 
 - 📄 [Progress report (PDF)](docs/NutriLens-Progress-Report.pdf)
 - 📊 [Presentation (PowerPoint)](docs/NutriLens-Presentation.pptx)
@@ -18,7 +18,7 @@ This is a Final Year Project. The repository holds the first **40%** of the work
 | 1. Snap | 2. Recognise | 3. Measure | 4. Guide |
 |---|---|---|---|
 | Take or upload a photo of the meal | A CNN model identifies the Pakistani dish | Portion size, calories, protein, carbs and fat | Insights, diet tips and health alerts |
-| ✅ Working | 🔜 Coming soon | 🔜 Coming soon | 🔜 Partly working |
+| ✅ Working | ✅ Working (88.2% accuracy, 48 dishes) | ✅ Working (50 food items) | ✅ Working |
 
 ## Progress
 
@@ -28,11 +28,29 @@ This is a Final Year Project. The repository holds the first **40%** of the work
 | Development environment (Flutter, Node.js, Python, Firebase) | ✅ Done |
 | Mobile app: authentication, health profile, camera | ✅ Working |
 | Backend API and database schema | ✅ Working |
-| Pakistani food image dataset (6 dishes, 209 photos) | 🟡 In progress |
-| Localized nutrition database (8 food items) | 🟡 In progress |
-| CNN training, portion and nutrition analysis | 🔜 Coming soon |
-| Daily log, recommendations, health alerts | 🔜 Coming soon |
-| Testing and deployment | 🔜 Final phase |
+| Food image dataset (100,139 photos, 48 dishes) | ✅ Done |
+| CNN training and evaluation (EfficientNetB0, 88.2% test accuracy) | ✅ Done |
+| Localized nutrition database (50 food items, 36 of 48 dishes covered) | 🟡 12 dishes still without values |
+| Portion and nutrition analysis, daily log, insights | ✅ Working |
+| Recommendations and health alerts | ✅ Working |
+| Unit tests (backend 7, screen sizes 9) | ✅ Passing |
+| Phone testing, user testing and deployment | 🔜 Final phase |
+
+## AI model
+
+| | |
+|---|---|
+| Model | EfficientNetB0, transfer learning (ImageNet base frozen, trained classifier head) |
+| Photos | 100,139 (train 78,087, validation 9,551, test 12,501) |
+| Dishes | 48 eaten in Pakistan ([list](ai/classes_pk.txt)) |
+| **Test accuracy** | **88.2%** (top-3: 96.3%) |
+| Speed | about 0.09 s per photo on a laptop CPU |
+
+Photos come from [Food121-224](https://huggingface.co/datasets/ItsNotRohit/Food121-224) (MIT), [Khana](https://khana.omkar.xyz) (research and education use) and our own photos. MobileNetV2 was also trained on the same data: EfficientNetB0 was 8.8 points more accurate, so it was chosen.
+
+Some results: biryani 90%, naan 90%, paratha 88%, seekh kebab 88%, chicken curry 86%, samosa 86%, roti 84%, daal 74%. Nihari is not recognised yet: no public dataset has it.
+
+The full story (datasets, comparison, per-dish accuracy, what is left) is in [docs/ai-model-progress.md](docs/ai-model-progress.md). The photos and the trained model (`ai/model/nutrilens.keras`) are too large for GitHub and are kept outside the repository.
 
 ---
 
@@ -50,7 +68,7 @@ The design is light and friendly so food tracking feels easy, not clinical.
 - **Messages:** short notices appear as light, clear cards at the bottom, never as dark bars.
 - **First-run guide:** on first open, the screen dims and a card points to the Scan button, the date strip, Insights and Profile one by one, with **Skip** and **Next**.
 
-## Screens: working now (40%)
+## Screens: account, profile, scanner and insights
 
 <table>
 <tr>
@@ -70,11 +88,11 @@ The design is light and friendly so food tracking feels easy, not clinical.
 - **Log in:** a colourful food bowl at the top and a white sheet below with email and password. It has a show/hide eye, "Forgot password?", a green **Log In** button and **Continue with Google**. (FR-02)
 - **Sign up:** name, email and password, with a green **Sign Up** button at the bottom. (FR-01)
 - **Home:**
-  - "Hi, name" greeting with the bell for alerts (Coming soon).
+  - "Hi, name" greeting with the bell for health alerts.
   - A week strip of dates. Future dates are dimmed and cannot be opened.
   - A ring showing calories left against the daily target, with protein, carbs and fat bars.
   - Today's meals.
-  - A floating bottom bar: Home, Insights, the green **Scan** button, Diet coach (Coming soon) and Profile.
+  - A floating bottom bar: Home, Insights, the green **Scan** button, Diet coach and Profile.
 - **Health profile:** age, height (cm or ft) and weight on scroll-wheel pickers, plus gender, health conditions (diabetes, hypertension), vegetarian or not, and goal (weight loss or muscle gain). The daily calorie target is worked out from these. (FR-03)
 - **My account:** profile photo, name and email, with links to change password and the health profile.
 - **Change password:** current and new password. Forgot password sends a reset email.
@@ -82,9 +100,9 @@ The design is light and friendly so food tracking feels easy, not clinical.
 - **Insights:**
   - Tiles for daily target, BMI and weight.
   - Rounded candle bars of meals scanned in the last 7 days.
-  - Calorie and macro charts stay empty until food recognition is ready. No made-up numbers are shown.
+  - Calorie and macro charts for the last week or month, from logged meals only. No made-up numbers are shown.
 
-## Screens: coming soon (60%)
+## Screens: recognition, log, coach and alerts
 
 <table>
 <tr>
@@ -95,12 +113,12 @@ The design is light and friendly so food tracking feels easy, not clinical.
 </tr>
 </table>
 
-- **Food result** (FR-05 to FR-09): the food photo, the recognised dish with a confidence bar, "Change food", Small / Medium / Large portion with a gram adjuster, and a calories, protein, carbs and fat card.
+- **Food result** (FR-05 to FR-09): the food photo, the recognised dish with a confidence bar, "Change food" (a searchable list when the model is unsure), Small / Medium / Large portion with a gram adjuster, and a calories, protein, carbs and fat card.
 - **Daily log** (FR-10, FR-11): eaten, target and left at the top, then Breakfast, Lunch, Dinner and Snack sections.
 - **Diet coach** (FR-13): a green "Today's focus" card and personal suggestions based on the profile and meals.
 - **Health alerts** (FR-14, FR-15): calorie target crossed, high fat intake and meal reminders.
 
-Each of these carries a **Coming soon** tag. Tapping one in the app shows: *"This feature will be added in the next stage of NutriLens."*
+Below 60% confidence the result screen asks the user to check the dish. On the test photos, 27% are flagged this way and the rest are right 96.8% of the time.
 
 ---
 
@@ -110,7 +128,7 @@ Each of these carries a **Coming soon** tag. Tapping one in the app shows: *"Thi
 |---|---|
 | Mobile app | Flutter (Dart), Android and iOS |
 | Backend | Node.js, REST API, JSON over HTTPS |
-| AI service | Python, CNN with transfer learning (MobileNetV2 / EfficientNet) |
+| AI service | Python, TensorFlow, CNN with transfer learning (EfficientNetB0) |
 | Database | Firebase: Cloud Firestore and Authentication |
 
 ## Project structure
@@ -118,7 +136,8 @@ Each of these carries a **Coming soon** tag. Tapping one in the app shows: *"Thi
 ```
 mobile/     Flutter app
 backend/    Node.js API, nutrition data (data/food_items.json) and import script
-dataset/    Pakistani food image labels, photo credits and pre-processing script
+ai/         Recognition service (service.py), training scripts, model results
+dataset/    Own food photos' labels, photo credits and pre-processing script
 design/     Screen designs
 docs/       Logo, screenshots, progress report and presentation
 ```
@@ -132,6 +151,21 @@ cd backend
 cp .env.example .env        # fill in the Firebase settings
 npm install
 npm start
+```
+
+**AI service** (needs `ai/model/nutrilens.keras`, kept outside the repository)
+
+```bash
+cd ai
+pip install -r requirements.txt
+python service.py           # http://127.0.0.1:5000, called by the backend
+```
+
+**Tests**
+
+```bash
+cd backend && npm test                                   # 7 unit tests
+cd mobile && flutter test test/screen_sizes_test.dart    # 9 screen size tests
 ```
 
 **Mobile app**
