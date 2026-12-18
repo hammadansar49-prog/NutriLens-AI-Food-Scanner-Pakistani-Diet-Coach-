@@ -118,8 +118,9 @@ Left out on purpose: INDB counts all frying oil or syrup, so its gulab jamun (on
 not realistic. Still without an item: pani puri, papdi chaat, jalebi, gulab jamun,
 rasgulla, kulfi, falooda (the app lets the user pick an item, UC-07 1a).
 
-Code check: `flutter analyze` no issues; unused "coming soon" widgets removed. The only
-"coming soon" left is the user's own daily target link on Home (not in the document).
+Code check: `flutter analyze` no issues; unused "coming soon" widgets removed. The "Add target?"
+link on Home (not in the document) was removed on the user's decision; the app has no
+"coming soon" left.
 
 ## Still to do
 1. Test the whole app on a phone with the new model: photo, recognition, correction,
