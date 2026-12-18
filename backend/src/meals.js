@@ -17,6 +17,13 @@ const LABEL_FOODS = {
   naan: ['fdc-2707613'],
   paratha: ['pk-fct-20'],
   nihari: ['pk-nihari'],
+  kofta: ['pk-kofta'],
+  fish_curry: ['pk-fish-curry'],
+  chana_masala: ['pk-chana'],
+  // Nearest dishes in the database; the user confirms or corrects (FR-07).
+  chicken_curry: ['pk-chicken-karahi', 'pk-beef-korma', 'pk-aloo-gosht'],
+  rajma_chawal: ['pk-lobia', 'pk-plain-rice'],
+  // Labels not listed have no item in the database yet: the user picks one from the list.
 };
 // Below this confidence the result screen asks the user to check the item
 // (UC-05, 5a: "the confidence is low"). The document gives no number.

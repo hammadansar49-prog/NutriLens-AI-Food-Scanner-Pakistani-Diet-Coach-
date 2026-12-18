@@ -168,11 +168,24 @@ def load(d, split):
     return np.concatenate([p["x"] for p in parts]).astype("float32"), np.concatenate([p["y"] for p in parts]).astype("int64")
 
 
-def train(name):
+def subset(x, y, keep):
+    """Only the photos of the kept dishes, renumbered 0..len(keep)-1."""
+    new = np.full(y.max() + 1, -1)
+    new[keep] = np.arange(len(keep))
+    m = new[y] >= 0
+    return x[m], new[y[m]]
+
+
+def train(name, classes=None):
     _, all_labels = labels()
-    n = len(all_labels)
     d = FEAT / name
     (xt, yt), (xv, yv), (xs, ys) = load(d, "train"), load(d, "val"), load(d, "test")
+    if classes:  # e.g. classes_pk.txt: only the dishes the app is for
+        wanted = (ROOT / classes).read_text(encoding="utf-8").split()
+        keep = np.array([all_labels.index(l) for l in wanted])
+        (xt, yt), (xv, yv), (xs, ys) = subset(xt, yt, keep), subset(xv, yv, keep), subset(xs, ys, keep)
+        all_labels = wanted
+    n = len(all_labels)
     counts = np.bincount(yt, minlength=n)
     # Classes with few photos (our paratha and nihari) count more, so they are not ignored.
     weights = {i: float(min(len(yt) / (n * max(c, 1)), 20.0)) for i, c in enumerate(counts)}
@@ -185,9 +198,12 @@ def train(name):
         tf.keras.layers.Dropout(0.5),
         tf.keras.layers.Dense(n, activation="softmax"),
     ])
-    head.compile(tf.keras.optimizers.Adam(1e-3), loss="sparse_categorical_crossentropy", metrics=["accuracy"])
+    # Label smoothing (0.1): the model is less over-sure, so its confidence score means more (FR-06).
+    head.compile(tf.keras.optimizers.Adam(1e-3), loss=tf.keras.losses.CategoricalCrossentropy(label_smoothing=0.1),
+                 metrics=["accuracy"])
     stop = tf.keras.callbacks.EarlyStopping(patience=4, restore_best_weights=True, monitor="val_accuracy")
-    head.fit(xt, yt, validation_data=(xv, yv), epochs=40, batch_size=256, class_weight=weights, callbacks=[stop], verbose=2)
+    head.fit(xt, tf.one_hot(yt, n), validation_data=(xv, tf.one_hot(yv, n)), epochs=40, batch_size=256,
+             class_weight=weights, callbacks=[stop], verbose=2)
 
     probs = head.predict(xs, batch_size=1024, verbose=0)
     top3 = np.argsort(probs, 1)[:, ::-1][:, :3]
@@ -210,13 +226,14 @@ def train(name):
     base = backbone(name)
     full = tf.keras.Model(base.input, head(base.output))
     OUT.mkdir(exist_ok=True)
-    full.save(OUT / f"nutrilens-{name}.keras")
-    (OUT / f"metrics-{name}.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
-    (OUT / "labels.txt").write_text("\n".join(all_labels) + "\n", encoding="utf-8")
+    tag = name + ("-" + Path(classes).stem if classes else "")
+    full.save(OUT / f"nutrilens-{tag}.keras")
+    (OUT / f"metrics-{tag}.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    (OUT / f"labels-{tag}.txt").write_text("\n".join(all_labels) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in metrics.items() if k != "per_class"}, indent=2))
     for l in ("biryani", "daal", "roti", "naan", "paratha", "nihari", "samosa", "chicken_curry"):
         print(l, per_class.get(l))
 
 
 if __name__ == "__main__":
-    {"features": features, "train": train}[sys.argv[1]](sys.argv[2])
+    {"features": features, "train": train}[sys.argv[1]](*sys.argv[2:])
