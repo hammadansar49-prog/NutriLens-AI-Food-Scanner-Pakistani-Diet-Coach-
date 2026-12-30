@@ -9,6 +9,7 @@ class DailyLogScreen extends StatefulWidget {
   const DailyLogScreen({super.key, required this.api, required this.day, this.onScan});
 
   final Api api;
+  /// The day shown first; the arrows move to other days (Figure 4.4).
   final DateTime day;
   final VoidCallback? onScan;
 
@@ -20,6 +21,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
   DayLog? _log;
   String? _error;
   String _type = mealTypeNow();
+  late DateTime _day = DateTime(widget.day.year, widget.day.month, widget.day.day);
 
   @override
   void initState() {
@@ -28,32 +30,62 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
   }
 
   Future<void> _load() async {
+    final day = _day;
     setState(() => _error = null);
     try {
-      final l = await widget.api.day(widget.day);
-      if (mounted) setState(() => _log = l);
+      final l = await widget.api.day(day);
+      if (mounted && day == _day) setState(() => _log = l);
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || day != _day) return;
       if (e.status == 401) return showLogin(context, widget.api);
       setState(() => _error = e.message);
     }
   }
 
+  bool get _isToday => dayKey(_day) == dayKey(DateTime.now());
+
+  void _move(int days) {
+    setState(() {
+      _day = DateTime(_day.year, _day.month, _day.day + days);
+      _log = null;
+    });
+    _load();
+  }
+
+  /// Add food (Figure 4.4): pick an item from the list, then its portion.
+  Future<void> _addFood(String type) async {
+    final f = await showFoodPicker(context, widget.api);
+    if (f == null || !mounted) return;
+    await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => FoodResultScreen.manual(api: widget.api, food: f, mealType: type, day: _day)));
+    if (mounted) _load();
+  }
+
+  Widget _arrow(IconData icon, String tip, VoidCallback? onTap) => IconButton(
+        tooltip: tip,
+        onPressed: onTap,
+        visualDensity: VisualDensity.compact,
+        icon: Icon(icon, color: onTap == null ? line : ink),
+      );
+
   String get _title {
-    final now = DateTime.now();
-    final d = widget.day;
-    if (d.year == now.year && d.month == now.month && d.day == now.day) return 'Today';
+    final d = _day;
+    if (_isToday) return 'Today';
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
 
-  Widget _top(String value, String label, {bool big = false}) => Expanded(
+  Widget _top(String value, String label, {bool big = false, bool small = false}) => Expanded(
         child: Column(children: [
-          Text(value, style: big ? display(24) : body(18, weight: 800)),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: big ? display(24) : body(small ? 15 : 18, weight: 800))),
           const SizedBox(height: 2),
           Text(label, style: body(12.5, color: muted, weight: 700)),
         ]),
       );
+
+  /// FR-11: eaten against the day's target.
+  Widget _macro(double grams, int? target, String label) =>
+      _top(target == null ? '${grams.round()} g' : '${grams.round()} / $target g', label, small: true);
 
   Widget _section(String type, List<MealEntry> rows) {
     final kcal = rows.fold<int>(0, (s, e) => s + e.nutrients.kcal);
@@ -98,6 +130,15 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
                   Text('${e.nutrients.kcal} kcal', style: body(13.5, weight: 800)),
                 ]),
               ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 12), visualDensity: VisualDensity.compact),
+              onPressed: () => _addFood(type),
+              icon: const Icon(Icons.add, size: 18, color: greenText),
+              label: Text('Add food', semanticsLabel: 'Add food to $type', style: body(13.5, color: greenText, weight: 800)),
+            ),
+          ),
         ]),
       ),
     );
@@ -119,8 +160,14 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
                 const SizedBox(width: 14),
                 Text('Daily ', style: display(26)),
                 GradientText('log', style: display(26)),
-                const Spacer(),
-                Text(_title, style: body(13.5, color: muted, weight: 700)),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                _arrow(Icons.chevron_left_rounded, 'Previous day', () => _move(-1)),
+                SizedBox(width: 120, child: Text(_title, textAlign: TextAlign.center, style: body(15, weight: 800))),
+                _arrow(Icons.chevron_right_rounded, 'Next day', _isToday ? null : () => _move(1)),
               ]),
             ),
             Expanded(
@@ -139,7 +186,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
                   : RefreshIndicator(
                       color: green,
                       onRefresh: _load,
-                      child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
+                      child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 20), children: [
                         SlideIn(
                           child: CardBox(
                             padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
@@ -147,15 +194,15 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
                               Row(children: [
                                 _top('$eaten', 'Eaten'),
                                 _top(target == null ? '—' : '$target', 'Target', big: true),
-                                _top(target == null ? '—' : '${target - eaten}', target != null && eaten > target ? 'Over' : 'Left'),
+                                _top(target == null ? '—' : '${(target - eaten).abs()}', target != null && eaten > target ? 'Over' : 'Left'),
                               ]),
                               const SizedBox(height: 14),
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 8),
                                 child: Row(children: [
-                                  _top('${l.totals.protein} g', 'Protein'),
-                                  _top('${l.totals.carbs} g', 'Carbs'),
-                                  _top('${l.totals.fat} g', 'Fat'),
+                                  _macro(l.totals.protein, l.macros?.protein, 'Protein'),
+                                  _macro(l.totals.carbs, l.macros?.carbs, 'Carbs'),
+                                  _macro(l.totals.fat, l.macros?.fat, 'Fat'),
                                 ]),
                               ),
                             ]),
@@ -196,8 +243,8 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                 child: PillButton(
-                  label: 'Add to log',
-                  icon: Icons.add,
+                  label: 'Scan food',
+                  icon: Icons.center_focus_strong_outlined,
                   onPressed: () {
                     Navigator.of(context).pop();
                     widget.onScan!();

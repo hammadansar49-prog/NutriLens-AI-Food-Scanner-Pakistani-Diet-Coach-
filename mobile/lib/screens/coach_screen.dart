@@ -45,6 +45,7 @@ class _CoachScreenState extends State<CoachScreen> {
   }
 
   static const _icons = {
+    'Today': (Icons.today_rounded, peach, greenText),
     'Calories': (Icons.local_fire_department_rounded, Color(0xFFFFE9E4), Color(0xFFE0563B)),
     'Fat': (Icons.opacity_rounded, Color(0xFFFFF4DC), Color(0xFFD99A12)),
     'Protein': (Icons.fitness_center_rounded, Color(0xFFE6F0FF), Color(0xFF3D6FE0)),
@@ -168,7 +169,7 @@ class _CoachScreenState extends State<CoachScreen> {
                               ),
                             ),
                         const SizedBox(height: 8),
-                        Text('These suggestions support healthy eating. For medical advice, talk to a doctor.',
+                        Text('NutriLens gives general diet guidance. It is not a substitute for professional medical advice.',
                             textAlign: TextAlign.center, style: body(11.5, color: muted, weight: 600)),
                       ]),
                     ),

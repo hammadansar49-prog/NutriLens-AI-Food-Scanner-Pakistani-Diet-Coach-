@@ -213,10 +213,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
             boxShadow: cardShadow,
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text.rich(TextSpan(children: [
-              TextSpan(text: value, style: display(24, color: accent ? Colors.white : ink)),
-              TextSpan(text: ' $unit', style: body(12, color: accent ? Colors.white70 : muted, weight: 700)),
-            ])),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: value, style: display(24, color: accent ? Colors.white : ink)),
+                TextSpan(text: ' $unit', style: body(12, color: accent ? Colors.white70 : muted, weight: 700)),
+              ])),
+            ),
             Text(label, style: body(12.5, color: accent ? Colors.white : muted, weight: 700)),
           ]),
         ),

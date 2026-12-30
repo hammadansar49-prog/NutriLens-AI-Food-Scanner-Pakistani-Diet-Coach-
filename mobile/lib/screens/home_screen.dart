@@ -19,8 +19,7 @@ import 'scan_screen.dart';
 /// UC-02, step 3: the home dashboard.
 ///
 /// Shows the chosen day's totals against the target (FR-11) and its meals.
-/// The document gives no macronutrient targets, so the macro bars show each
-/// one's share of the day's calories.
+/// The macro bars show grams eaten against the day's target (Figure 4.3).
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.api});
 
@@ -63,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     cameraList().ignore();
+    widget.api.mealsSaved.addListener(_mealSaved);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _askNotifications();
       await _guide();
@@ -89,6 +89,11 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _mealSaved() {
+    _loadDay();
+    _loadAlerts();
+  }
+
   Future<void> _loadAlerts() async {
     try {
       await widget.api.alerts();
@@ -112,6 +117,8 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadDay();
     _loadAlerts();
   }
+
+  Future<void> _openLog() => _push(DailyLogScreen(api: widget.api, day: _day, onScan: _openScan));
 
   Future<void> _loadUploads() async {
     try {
@@ -295,6 +302,21 @@ class _HomeScreenState extends State<HomeScreen> {
           Text("Let's eat well today", style: body(13, color: muted, weight: 600)),
         ]),
       ),
+      // Diet Coach (UC-10); the bottom bar has the document's five items.
+      Tooltip(
+        message: 'Diet coach',
+        child: GestureDetector(
+          key: const Key('open-Coach'),
+          onTap: () => _push(CoachScreen(api: widget.api)),
+          child: Container(
+            width: 46,
+            height: 46,
+            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: cardShadow),
+            child: const Icon(Icons.local_fire_department_outlined, color: ink, size: 22),
+          ),
+        ),
+      ),
+      const SizedBox(width: 6),
       Semantics(
         button: true,
         label: _unread == 0 ? 'Health alerts' : 'Health alerts, $_unread unread',
@@ -335,6 +357,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    widget.api.mealsSaved.removeListener(_mealSaved);
     _weeks.dispose();
     super.dispose();
   }
@@ -408,7 +431,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ])),
       ]);
 
-  Widget _macro(String name, Color color, double grams, double share) => Expanded(
+  Widget _macro(String name, Color color, double grams, int? target) => Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(name, style: body(12, color: muted, weight: 700)),
           const SizedBox(height: 7),
@@ -417,19 +440,25 @@ class _HomeScreenState extends State<HomeScreen> {
             decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(3)),
             alignment: Alignment.centerLeft,
             child: FractionallySizedBox(
-              widthFactor: share.clamp(.04, 1),
+              widthFactor: target == null || target == 0 ? 0 : (grams / target).clamp(0, 1).toDouble(),
               child: Container(decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
             ),
           ),
           const SizedBox(height: 7),
-          Text('${grams.toStringAsFixed(grams % 1 == 0 ? 0 : 1)} g', style: body(15, weight: 800)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: '${grams.round()}', style: body(15, weight: 800)),
+              TextSpan(text: target == null ? ' g' : ' / $target g', style: body(12.5, color: muted, weight: 700)),
+            ])),
+          ),
         ]),
       );
 
   Widget _summary(num target) {
     final t = _log?.totals ?? Nutrients.zero;
     final eaten = t.kcal;
-    final kcal = eaten == 0 ? 1 : eaten;
+    final m = _log?.macros;
     final left = target - eaten;
     return CardBox(
         padding: const EdgeInsets.all(20),
@@ -474,11 +503,11 @@ class _HomeScreenState extends State<HomeScreen> {
           const Divider(height: 1, color: soft),
           const SizedBox(height: 16),
           Row(children: [
-            _macro('Protein', green, t.protein, t.protein * 4 / kcal),
+            _macro('Protein', green, t.protein, m?.protein),
             const SizedBox(width: 14),
-            _macro('Carbs', const Color(0xFFF5B23C), t.carbs, t.carbs * 4 / kcal),
+            _macro('Carbs', const Color(0xFFF5B23C), t.carbs, m?.carbs),
             const SizedBox(width: 14),
-            _macro('Fat', const Color(0xFF8B7CF6), t.fat, t.fat * 9 / kcal),
+            _macro('Fat', const Color(0xFF8B7CF6), t.fat, m?.fat),
           ]),
         ]),
       );
@@ -560,12 +589,12 @@ class _HomeScreenState extends State<HomeScreen> {
               child: const Icon(Icons.home_rounded, color: greenText),
             ),
           ),
-          KeyedSubtree(key: _kInsights, child: IconButton(
-            key: const Key('nav-Insights'),
-            tooltip: 'Insights',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InsightsScreen(api: widget.api))),
-            icon: const Icon(Icons.bar_chart_rounded, color: muted),
-          )),
+          IconButton(
+            key: const Key('nav-Log'),
+            tooltip: 'Daily log',
+            onPressed: _openLog,
+            icon: const Icon(Icons.receipt_long_outlined, color: muted),
+          ),
           Semantics(
             button: true,
             label: 'Scan',
@@ -584,12 +613,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             )),
           ),
-          IconButton(
-            key: const Key('nav-Coach'),
-            tooltip: 'Diet coach',
-            onPressed: () => _push(CoachScreen(api: widget.api)),
-            icon: const Icon(Icons.local_fire_department_outlined, color: muted),
-          ),
+          KeyedSubtree(key: _kInsights, child: IconButton(
+            key: const Key('nav-Insights'),
+            tooltip: 'Insights',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => InsightsScreen(api: widget.api))),
+            icon: const Icon(Icons.bar_chart_rounded, color: muted),
+          )),
           KeyedSubtree(key: _kProfile, child: IconButton(
             key: const Key('nav-Profile'),
             tooltip: 'Profile',
@@ -638,7 +667,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Text('${_log?.entries.length ?? 0} logged', style: body(13, color: muted, weight: 700)),
                     const SizedBox(width: 10),
                     GestureDetector(
-                      onTap: () => _push(DailyLogScreen(api: widget.api, day: _day, onScan: _openScan)),
+                      onTap: _openLog,
                       child: Text('Daily log ›', style: body(13, color: greenText, weight: 800)),
                     ),
                   ]),

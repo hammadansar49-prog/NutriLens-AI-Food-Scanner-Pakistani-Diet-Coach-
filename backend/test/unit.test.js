@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { check } from '../src/db.js';
 import { imageType } from '../src/images.js';
-import { LABEL_FOODS, nutrients } from '../src/meals.js';
+import { highFat, LABEL_FOODS, macroTargets, matchFoods, mealThatFits, nutrients } from '../src/meals.js';
 import { dailyCalorieTarget } from '../src/profile.js';
 
 const foods = JSON.parse(readFileSync(new URL('../data/food_items.json', import.meta.url), 'utf8'));
@@ -57,4 +57,31 @@ test('TC-U07 FR-05/FR-09: model labels point only to food items that exist', () 
     assert.ok(labels.includes(label), `${label} is a model label`);
     for (const id of list) assert.ok(ids.has(id), `${label} -> ${id} exists`);
   }
+});
+
+test('TC-U08 FR-11: macronutrient targets add up to the calorie target', () => {
+  assert.deepEqual(macroTargets(2000), { protein_g: 75, carbs_g: 275, fat_g: 67 });
+  assert.equal(macroTargets(null), null);
+});
+
+test('TC-U09 FR-14: high fat means more than 30% of a real day of eating', () => {
+  assert.equal(highFat({ calories: 1000, fat_g: 40 }), true);
+  assert.equal(highFat({ calories: 1000, fat_g: 33 }), false);
+  assert.equal(highFat({ calories: 100, fat_g: 10 }), false);
+});
+
+test('TC-U10 FR-06: a dish without an item is never shown as the second guess', () => {
+  const top = [{ label: 'kulfi', confidence: 0.9 }, { label: 'samosa', confidence: 0.05 }];
+  const r = matchFoods(top, foods);
+  assert.equal(r.food, null);
+  assert.deepEqual(r.suggestions.map((f) => f.name), ['Samosa']);
+  assert.equal(matchFoods([{ label: 'jalebi' }], foods).food.name, 'Jalebi');
+});
+
+test('TC-U11 FR-13: the suggested meal with one roti fits in the calories left', () => {
+  for (const left of [300, 500, 900]) {
+    const f = mealThatFits(foods, left);
+    assert.ok(nutrients(f, f.standard_portion_g).calories + 104 <= left, `${f.name} fits ${left}`);
+  }
+  assert.equal(mealThatFits(foods, 50), null);
 });

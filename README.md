@@ -18,7 +18,7 @@ This is a Final Year Project. The `main` branch holds the **40%** stage. This br
 | 1. Snap | 2. Recognise | 3. Measure | 4. Guide |
 |---|---|---|---|
 | Take or upload a photo of the meal | A CNN model identifies the Pakistani dish | Portion size, calories, protein, carbs and fat | Insights, diet tips and health alerts |
-| ✅ Working | ✅ Working (88.2% accuracy, 48 dishes) | ✅ Working (54 food items) | ✅ Working |
+| ✅ Working | ✅ Working (88.2% accuracy, 48 dishes) | ✅ Working (56 food items) | ✅ Working |
 
 ## Progress
 
@@ -30,10 +30,10 @@ This is a Final Year Project. The `main` branch holds the **40%** stage. This br
 | Backend API and database schema | ✅ Working |
 | Food image dataset (100,139 photos, 48 dishes) | ✅ Done |
 | CNN training and evaluation (EfficientNetB0, 88.2% test accuracy) | ✅ Done |
-| Localized nutrition database (54 food items, 41 of 48 dishes covered) | 🟡 7 dishes still without values |
+| Localized nutrition database (56 food items, 43 of 48 dishes covered) | 🟡 5 dishes still without values |
 | Portion and nutrition analysis, daily log, insights | ✅ Working |
 | Recommendations and health alerts | ✅ Working |
-| Unit tests (backend 7, screen sizes 9) | ✅ Passing |
+| Automated tests (backend 11, app 30) | ✅ Passing |
 | Phone testing, user testing and deployment | 🔜 Final phase |
 
 ## AI model
@@ -90,9 +90,9 @@ The design is light and friendly so food tracking feels easy, not clinical.
 - **Home:**
   - "Hi, name" greeting with the bell for health alerts.
   - A week strip of dates. Future dates are dimmed and cannot be opened.
-  - A ring showing calories left against the daily target, with protein, carbs and fat bars.
+  - A ring showing calories left against the daily target, with protein, carbs and fat bars against their own targets.
   - Today's meals.
-  - A floating bottom bar: Home, Insights, the green **Scan** button, Diet coach and Profile.
+  - A floating bottom bar: Home, Log, the green **Scan** button, Insights and Profile. The Diet coach opens from the top, next to the bell.
 - **Health profile:** age, height (cm or ft) and weight on scroll-wheel pickers, plus gender, health conditions (diabetes, hypertension), vegetarian or not, and goal (weight loss or muscle gain). The daily calorie target is worked out from these. (FR-03)
 - **My account:** profile photo, name and email, with links to change password and the health profile.
 - **Change password:** current and new password. Forgot password sends a reset email.
@@ -114,7 +114,7 @@ The design is light and friendly so food tracking feels easy, not clinical.
 </table>
 
 - **Food result** (FR-05 to FR-09): the food photo, the recognised dish with a confidence bar, "Change food" (a searchable list when the model is unsure), Small / Medium / Large portion with a gram adjuster, and a calories, protein, carbs and fat card.
-- **Daily log** (FR-10, FR-11): eaten, target and left at the top, then Breakfast, Lunch, Dinner and Snack sections.
+- **Daily log** (FR-10, FR-11): calories, protein, carbs and fat against their targets, then Breakfast, Lunch, Dinner and Snack sections. Arrows move between days, and **Add food** logs an item from the list without a photo.
 - **Diet coach** (FR-13): a green "Today's focus" card and personal suggestions based on the profile and meals.
 - **Health alerts** (FR-14, FR-15): calorie target crossed and high fat intake, in the app and as phone notifications.
 
@@ -164,8 +164,8 @@ python service.py           # http://127.0.0.1:5000, called by the backend
 **Tests**
 
 ```bash
-cd backend && npm test                                   # 7 unit tests
-cd mobile && flutter test test/screen_sizes_test.dart    # 9 screen size tests
+cd backend && npm test        # 11 unit tests
+cd mobile && flutter test     # 30 tests: every screen on three phone sizes, and logging
 ```
 
 **Mobile app**

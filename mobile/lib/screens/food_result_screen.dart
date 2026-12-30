@@ -25,12 +25,24 @@ String mealTypeNow() {
 /// portion from the nutrition database; the document names the three sizes
 /// but not their weights. The minus and plus buttons change it by 10 g.
 class FoodResultScreen extends StatefulWidget {
-  const FoodResultScreen({super.key, required this.api, required this.photo, required this.imageId, required this.result});
+  const FoodResultScreen({super.key, required this.api, required this.photo, required this.imageId, required this.result})
+      : food = null,
+        mealType = null,
+        day = null;
+
+  /// Add food from the daily log (Figure 4.4): an item picked from the list, without a photo.
+  FoodResultScreen.manual({super.key, required this.api, required FoodItem this.food, required String this.mealType, required DateTime this.day})
+      : photo = null,
+        imageId = null,
+        result = Recognition.manual();
 
   final Api api;
-  final File photo;
-  final String imageId;
+  final File? photo;
+  final String? imageId;
   final Recognition result;
+  final FoodItem? food;
+  final String? mealType;
+  final DateTime? day;
 
   @override
   State<FoodResultScreen> createState() => _FoodResultScreenState();
@@ -39,12 +51,16 @@ class FoodResultScreen extends StatefulWidget {
 class _FoodResultScreenState extends State<FoodResultScreen> {
   static const _sizes = {'Small': .75, 'Medium': 1.0, 'Large': 1.5};
 
-  late FoodItem? _food = widget.result.suggestions.firstOrNull;
+  late FoodItem? _food = widget.food ?? widget.result.food;
   late double _grams = _food?.standardGrams ?? 100;
-  late bool _changed = false;
-  String _mealType = mealTypeNow();
+  // True once the user has chosen the item (FR-07).
+  late bool _changed = widget.food != null;
+  late String _mealType = widget.mealType ?? mealTypeNow();
+  final _entryId = Api.newId();
   bool _busy = false;
   String? _error;
+
+  late final _day = widget.day ?? DateTime.now();
 
   String? get _size {
     final f = _food;
@@ -63,13 +79,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
       });
 
   Future<void> _changeFood() async {
-    final f = await showModalBottomSheet<FoodItem>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: page,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (_) => FoodPicker(api: widget.api, suggested: widget.result.suggestions),
-    );
+    final f = await showFoodPicker(context, widget.api, suggested: widget.result.suggestions);
     if (f != null) _pick(f);
   }
 
@@ -82,15 +92,17 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
     });
     try {
       final alerts = await widget.api.logMeal(
-          food: f, grams: _grams, mealType: _mealType, day: DateTime.now(), imageId: widget.imageId);
+          food: f, grams: _grams, mealType: _mealType, day: _day, entryId: _entryId, imageId: widget.imageId);
       // FR-15: each new alert is also sent as a notification.
       for (final a in alerts) {
         await showAlertNotification(a);
       }
       if (!mounted) return;
       showMessage(context, '${f.name} added to $_mealType.');
+      // Opened from the daily log: back to it.
+      if (widget.food != null) return Navigator.of(context).pop();
       await Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute<void>(builder: (_) => DailyLogScreen(api: widget.api, day: DateTime.now())), (r) => r.isFirst);
+          MaterialPageRoute<void>(builder: (_) => DailyLogScreen(api: widget.api, day: _day)), (r) => r.isFirst);
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.status == 401) return showLogin(context, widget.api);
@@ -169,21 +181,23 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
             ),
             Expanded(
               child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
-                SlideIn(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(28),
-                    child: AspectRatio(aspectRatio: 1.6, child: Image.file(widget.photo, fit: BoxFit.cover, semanticLabel: 'Your food photo')),
+                if (widget.photo case final photo?) ...[
+                  SlideIn(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(28),
+                      child: AspectRatio(aspectRatio: 1.6, child: Image.file(photo, fit: BoxFit.cover, semanticLabel: 'Your food photo')),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
+                  const SizedBox(height: 14),
+                ],
                 SlideIn(
                   order: 1,
                   child: CardBox(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(_changed ? 'Your choice' : 'Recognised as', style: body(13, color: muted, weight: 700)),
+                      Text(_changed ? 'Your choice' : r.isManual ? 'Your food' : 'Recognised as', style: body(13, color: muted, weight: 700)),
                       const SizedBox(height: 2),
-                      Text(f?.name ?? 'Not in the food list', style: display(24)),
-                      if (!_changed) ...[
+                      Text(f?.name ?? (r.isManual ? 'Not chosen yet' : r.dish), style: display(24)),
+                      if (!_changed && !r.isManual) ...[
                         const SizedBox(height: 12),
                         Row(children: [
                           Text('Confidence', style: body(13, color: muted, weight: 700)),
@@ -204,6 +218,12 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                           const SizedBox(height: 10),
                           Text('NutriLens is not sure about this one. Please check it, or choose the right food.',
                               style: body(13, color: const Color(0xFFB7791F), weight: 700).copyWith(height: 1.4)),
+                        ],
+                        if (f == null) ...[
+                          const SizedBox(height: 10),
+                          // UC-07, 1a.
+                          Text('Nutrition data for ${r.dish} is not available. Choose the closest food from the list to log it.',
+                              style: body(13, color: muted, weight: 600).copyWith(height: 1.4)),
                         ],
                       ],
                       const SizedBox(height: 10),
@@ -298,6 +318,15 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
     );
   }
 }
+
+/// Opens [FoodPicker] as a sheet; null when the user closes it.
+Future<FoodItem?> showFoodPicker(BuildContext context, Api api, {List<FoodItem> suggested = const []}) => showModalBottomSheet<FoodItem>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: page,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (_) => FoodPicker(api: api, suggested: suggested),
+    );
 
 /// UC-05, 5a: a searchable list of the food items.
 class FoodPicker extends StatefulWidget {

@@ -47,16 +47,16 @@ export const LABEL_FOODS = {
   anda_curry: ['indb-bfp240'],
   kathi_rolls: ['indb-asc149'],
   gajar_ka_halwa: ['indb-asc295'],
+  jalebi: ['pk-fct-190'],
+  gulab_jamun: ['cofid-gulab-jamun'],
   // Nearest dishes in the database; the user confirms or corrects (FR-07).
   aloo_gobi: ['fdc-2710067'],
   aloo_mutter: ['fdc-2710067'],
   dal_khichdi: ['fdc-2707432', 'pk-daal'],
   rajma_chawal: ['pk-lobia', 'pk-plain-rice'],
   chole_bhature: ['pk-chana', 'fdc-2707714'],
-  // No item in the database yet (UC-07, 1a): pani puri, papdi chaat, jalebi, gulab jamun,
-  // rasgulla, kulfi, falooda. USDA and the Pakistani paper have none, and INDB's values
-  // for gulab jamun, rasgulla and kulfi count all frying oil or syrup (e.g. one gulab
-  // jamun 918 kcal), so they are left out. The user picks an item from the list.
+  // No item in the database yet (UC-07, 1a): pani puri, papdi chaat, rasgulla, kulfi,
+  // falooda. No trustworthy per-100 g values were found, so none are shown.
 };
 // Below this confidence the result screen asks the user to check the item
 // (UC-05, 5a: "the confidence is low"). The document gives no number.
@@ -64,10 +64,21 @@ const LOW_CONFIDENCE = 0.6;
 // Items without meat, for vegetarian users' suggestions.
 const VEGETARIAN = new Set(['fdc-2708985', 'pk-fct-19', 'fdc-2707613', 'pk-fct-20', 'pk-daal', 'pk-chana', 'pk-chana-daal', 'pk-mash-daal', 'pk-lobia', 'pk-plain-rice', 'pk-vegetable-rice', 'pk-baingan',
   'fdc-2709631', 'fdc-2707714', 'fdc-2708952', 'fdc-2708730', 'fdc-2710066', 'fdc-2709456', 'fdc-2705685', 'fdc-2705686', 'fdc-2710351',
-  'fdc-2710506', 'fdc-2705393', 'fdc-2705801', 'fdc-2708700', 'fdc-2705629', 'fdc-2708062', 'fdc-2707866', 'fdc-2710067', 'fdc-2709947', 'fdc-2707432', 'indb-asc149', 'indb-asc295']);
+  'fdc-2710506', 'fdc-2705393', 'fdc-2705801', 'fdc-2708700', 'fdc-2705629', 'fdc-2708062', 'fdc-2707866', 'fdc-2710067', 'fdc-2709947', 'fdc-2707432', 'indb-asc149', 'indb-asc295', 'pk-fct-190', 'cofid-gulab-jamun']);
 // WHO healthy diet fact sheet (document reference [1]): total fat under 30% of
 // energy intake, salt under 5 g a day, at least 400 g of fruit and vegetables.
 const WHO_FAT_SHARE = 0.3;
+// Figure 4.3 shows a daily target for each macronutrient (75 g protein at 2,000 kcal is
+// 15% of energy) but the text gives no rule. Shares used: protein 15%, fat 30%, and the
+// remaining 55% carbohydrate, inside the WHO/FAO population goals (10-15, 15-30, 55-75%).
+const MACRO_SHARE = { protein_g: 0.15, carbs_g: 0.55, fat_g: WHO_FAT_SHARE };
+// Atwater factors, kcal per gram (Table 2.1).
+const ATWATER = { protein_g: 4, carbs_g: 4, fat_g: 9 };
+// Days with less than this are too small to judge the fat share.
+const MIN_DAY_KCAL = 300;
+// Dishes suggested as a meal; sweets, drinks, snacks and fast food are not.
+const MAINS = new Set(['Pulses', 'Meat curry', 'Meat', 'Fish', 'Vegetables', 'Eggs']);
+const ROTI = 'pk-fct-19', PARATHA = 'pk-fct-20';
 
 const round1 = (v) => Math.round(v * 10) / 10;
 
@@ -81,6 +92,32 @@ export function nutrients(item, grams) {
     fat_g: round1(item.fat_per_100g * f),
   };
 }
+
+/** FR-11: grams of each macronutrient for a daily calorie target. */
+export function macroTargets(calories) {
+  if (!calories) return null;
+  return Object.fromEntries(Object.entries(MACRO_SHARE).map(([k, share]) => [k, Math.round((calories * share) / ATWATER[k])]));
+}
+
+/** FR-14: true when fat gave more of the day's energy than WHO advises. */
+export const highFat = (t) => t.calories >= MIN_DAY_KCAL && (t.fat_g * ATWATER.fat_g) / t.calories > WHO_FAT_SHARE;
+
+/** FR-06: the item of the CNN's own answer (null when it has none) and all items to offer. */
+export function matchFoods(top, all) {
+  const find = (label) => (LABEL_FOODS[label] ?? []).map((id) => all.find((f) => f.food_id === id)).filter(Boolean);
+  return { food: find(top[0]?.label)[0] ?? null, suggestions: [...new Set(top.flatMap((t) => find(t.label)))] };
+}
+
+/** FR-13: a dish, with one roti, that fits in the calories left today; most protein first. */
+export function mealThatFits(pool, left) {
+  const roti = pool.find((f) => f.food_id === ROTI);
+  if (!roti) return null;
+  const kcal = (f) => nutrients(f, f.standard_portion_g).calories;
+  const protein = (f) => nutrients(f, f.standard_portion_g).protein_g;
+  return pool.filter((f) => MAINS.has(f.category) && kcal(f) + kcal(roti) <= left).sort((a, b) => protein(b) - protein(a))[0] ?? null;
+}
+
+const weekday = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
 
 const sum = (rows) => rows.reduce((t, r) => ({
   calories: t.calories + r.calories, protein_g: round1(t.protein_g + r.protein_g),
@@ -129,12 +166,18 @@ export function mealService(db, aiUrl) {
     // Users with diabetes or hypertension get these alerts as high severity.
     const severity = conditions.length ? 'High' : 'Medium';
     const found = [];
+    const day = weekday(date);
     if (goal && t.calories > goal) {
-      found.push({ alert_type: 'Calorie target exceeded', message: `You have eaten ${t.calories} kcal today, ${t.calories - goal} kcal over your daily target of ${goal} kcal.` });
+      found.push({ alert_type: 'Calorie target exceeded', message: `Intake on ${day} was ${t.calories} kcal against a target of ${goal} kcal.` });
     }
-    const fatShare = t.calories ? (t.fat_g * 9) / t.calories : 0;
-    if (t.calories >= 300 && fatShare > WHO_FAT_SHARE) {
-      found.push({ alert_type: 'High fat intake', message: `Fat is ${Math.round(fatShare * 100)}% of today's calories. WHO advises keeping it under 30%.` });
+    if (highFat(t)) {
+      const share = Math.round(((t.fat_g * ATWATER.fat_g) / t.calories) * 100);
+      // The pattern over the week (Section 2.2: "repeatedly consuming high-fat meals").
+      const days = (await service.history(uid, 'week', date)).days.filter(highFat).length;
+      found.push({
+        alert_type: 'High fat intake',
+        message: `Fat was ${share}% of your calories on ${day}. WHO advises keeping it under 30%.${days > 1 ? ` Fat intake exceeded the recommended limit on ${days} of the last 7 days.` : ''}`,
+      });
     }
     const created = [];
     for (const a of found) {
@@ -152,7 +195,7 @@ export function mealService(db, aiUrl) {
     return created;
   }
 
-  return {
+  const service = {
     /** UC-05, 5a: the searchable list of food items. */
     async foods() {
       return allFoods();
@@ -175,10 +218,9 @@ export function mealService(db, aiUrl) {
         if (img?.user_id === uid) await ref.update({ predicted_label: result.label, confidence: result.confidence });
       }
       const all = await allFoods();
-      const ids = [...new Set(result.top.flatMap((t) => LABEL_FOODS[t.label] ?? []))];
-      const view = (f) => ({ ...f, portion: nutrients(f, f.standard_portion_g) });
-      const suggestions = ids.map((id) => all.find((f) => f.food_id === id)).filter(Boolean).map(view);
-      return { label: result.label, confidence: result.confidence, low_confidence: result.confidence < LOW_CONFIDENCE, top: result.top, food: suggestions[0] ?? null, suggestions };
+      const view = (f) => f && { ...f, portion: nutrients(f, f.standard_portion_g) };
+      const { food: item, suggestions } = matchFoods(result.top, all);
+      return { label: result.label, confidence: result.confidence, low_confidence: result.confidence < LOW_CONFIDENCE, top: result.top, food: view(item), suggestions: suggestions.map(view) };
     },
 
     /** UC-07: values for a chosen item and portion. */
@@ -198,18 +240,31 @@ export function mealService(db, aiUrl) {
       if (Object.keys(fields).length) throw new ApiError(400, 'Please correct the highlighted fields.', fields);
       const item = await food(String(input.food_id));
       const log_id = `${uid}_${date}`;
-      const entry_id = entries.doc().id;
+      // The app sends the same entry_id when it retries, so a meal whose answer was lost
+      // on the way back is not logged twice.
+      const entry_id = input.entry_id === undefined ? entries.doc().id : String(input.entry_id);
+      if (!/^[A-Za-z0-9]{20}$/.test(entry_id)) throw new ApiError(400, 'The meal could not be saved. Please try again.');
+      const image_id = input.image_id ? String(input.image_id) : null;
+      if (image_id && (!/^[\w-]+$/.test(image_id) || (await images.doc(image_id).get()).data()?.user_id !== uid)) throw new ApiError(400, 'The photo was not found. Please retake it.');
       const entry = check('meal_entries', {
         entry_id, log_id, food_id: item.food_id, meal_type: input.meal_type, portion_grams: grams, ...nutrients(item, grams),
-        ...(input.image_id ? { image_id: String(input.image_id) } : {}),
+        ...(image_id ? { image_id } : {}),
       });
       await db.runTransaction(async (tx) => {
-        const logRef = logs.doc(log_id);
-        const log = (await tx.get(logRef)).data();
+        const logRef = logs.doc(log_id), entryRef = entries.doc(entry_id);
+        const [log, saved] = (await tx.getAll(logRef, entryRef)).map((d) => d.data());
+        if (saved) {
+          if (saved.log_id !== log_id) throw new ApiError(400, 'The meal could not be saved. Please try again.');
+          return;
+        }
         tx.set(logRef, check('meal_logs', { log_id, user_id: uid, log_date: date, total_calories: (log?.total_calories ?? 0) + entry.calories }));
-        tx.create(entries.doc(entry_id), entry);
+        tx.create(entryRef, entry);
       });
-      const newAlerts = await evaluate(uid, date);
+      // UC-08, step 4. The meal is saved by now, so a failure here must not look like a failed save.
+      const [newAlerts] = await Promise.all([
+        evaluate(uid, date).catch((e) => (console.error('alerts:', e), [])),
+        service.recommendations(uid, date).catch((e) => console.error('recommendations:', e)),
+      ]);
       return { entry: { ...entry, name: item.name }, alerts: newAlerts };
     },
 
@@ -218,7 +273,7 @@ export function mealService(db, aiUrl) {
       if (!DATE.test(date)) throw new ApiError(400, 'Select a date.');
       const [rows, goal, all] = await Promise.all([dayEntries(uid, date), target(uid), allFoods()]);
       const named = rows.map((r) => ({ ...r, name: all.find((f) => f.food_id === r.food_id)?.name ?? r.food_id }));
-      return { date, target: goal, totals: sum(rows), entries: named };
+      return { date, target: goal, macro_targets: macroTargets(goal), totals: sum(rows), entries: named };
     },
 
     /** FR-12, UC-09: daily totals for the last 7 or 30 days. */
@@ -249,7 +304,8 @@ export function mealService(db, aiUrl) {
       const add = (category, message) => out.push({ category, message });
       const pool = all.filter((f) => p?.dietary_preferences !== 'Vegetarian' || VEGETARIAN.has(f.food_id));
       const per = (f) => nutrients(f, f.standard_portion_g);
-      const best = (key, dir) => [...pool].sort((a, b) => dir * (per(a)[key] - per(b)[key]))[0];
+      const mains = pool.filter((f) => MAINS.has(f.category));
+      const best = (key, dir) => [...mains].sort((a, b) => dir * (per(a)[key] - per(b)[key]))[0];
       const fmt = (f) => `${f.name} (${f.standard_portion_g} g: ${per(f).calories} kcal)`;
 
       if (!p || logged.length === 0) {
@@ -258,6 +314,11 @@ export function mealService(db, aiUrl) {
         add('General', p ? 'Scan and log your meals for a few days to get suggestions made for you.' : 'Complete your health profile to get suggestions made for you.');
       } else {
         const goal = h.target;
+        const left = goal - h.days.at(-1).calories;
+        const meal = mealThatFits(pool, left);
+        if (left <= 0) add('Today', `You have reached today's target of ${goal} kcal. If you eat again, keep the portion small.`);
+        else if (meal) add('Today', `You have ${left} kcal left today. ${fmt(meal)} with one roti (${per(pool.find((f) => f.food_id === ROTI)).calories} kcal) stays within your target.`);
+        else add('Today', `You have ${left} kcal left today. Choose a small portion to stay within your target.`);
         const avg = Math.round(logged.reduce((t, d) => t + d.calories, 0) / logged.length);
         const fat = logged.reduce((t, d) => t + d.fat_g, 0) * 9;
         const kcal = logged.reduce((t, d) => t + d.calories, 0);
@@ -272,7 +333,7 @@ export function mealService(db, aiUrl) {
           add('Fat', `Fat made up ${Math.round((fat / kcal) * 100)}% of your calories this week (WHO advises under 30%). A lower-fat choice is ${fmt(best('fat_g', 1))}.`);
         }
         if (p.goal === 'Muscle gain') add('Protein', `For muscle gain, include protein-rich food. From your list, ${fmt(best('protein_g', -1))} gives ${per(best('protein_g', -1)).protein_g} g of protein.`);
-        if (p.goal === 'Weight loss') add('Weight loss', `Bread choices differ a lot: a standard ${fmt(all.find((f) => f.food_id === 'pk-fct-19'))} against ${fmt(all.find((f) => f.food_id === 'pk-fct-20'))}.`);
+        if (p.goal === 'Weight loss') add('Weight loss', `Prefer roti over paratha: ${fmt(all.find((f) => f.food_id === ROTI))} against ${fmt(all.find((f) => f.food_id === PARATHA))}.`);
         if (p.health_conditions.includes('Diabetes')) add('Diabetes', `Watch carbohydrate portions. ${fmt(best('carbs_g', 1))} has the fewest carbohydrates per serving in your list (${per(best('carbs_g', 1)).carbs_g} g).`);
         if (p.health_conditions.includes('Hypertension')) add('Hypertension', 'Keep salt under 5 g a day (WHO): go easy on salty curries and add less salt while cooking.');
       }
@@ -299,4 +360,5 @@ export function mealService(db, aiUrl) {
       await ref.update({ is_read: true });
     },
   };
+  return service;
 }

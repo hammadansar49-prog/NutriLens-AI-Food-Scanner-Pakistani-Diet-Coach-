@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
@@ -205,6 +206,7 @@ class Recognition {
       : label = j['label'] as String,
         confidence = (j['confidence'] as num).toDouble(),
         lowConfidence = j['low_confidence'] as bool? ?? false,
+        food = j['food'] == null ? null : FoodItem.fromJson((j['food'] as Map).cast<String, dynamic>()),
         suggestions = [for (final f in (j['suggestions'] as List? ?? [])) FoodItem.fromJson(f as Map<String, dynamic>)];
 
   /// When recognition could not run, the user picks the food (UC-05, 5a).
@@ -212,12 +214,19 @@ class Recognition {
       : label = '',
         confidence = 0,
         lowConfidence = true,
+        food = null,
         suggestions = const [];
 
   final String label;
   final double confidence;
   final bool lowConfidence;
+
+  /// The item of the recognised dish; null when the database has none (UC-07, 1a).
+  final FoodItem? food;
   final List<FoodItem> suggestions;
+
+  /// The CNN's label in words: gulab_jamun is Gulab Jamun.
+  String get dish => label.split('_').where((w) => w.isNotEmpty).map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
   bool get isManual => label.isEmpty;
 }
 
@@ -234,13 +243,25 @@ class MealEntry {
   final Nutrients nutrients;
 }
 
+/// Grams of each macronutrient for the day (FR-11, Figure 4.3).
+class MacroTargets {
+  MacroTargets.fromJson(Map<String, dynamic> j)
+      : protein = (j['protein_g'] as num).round(),
+        carbs = (j['carbs_g'] as num).round(),
+        fat = (j['fat_g'] as num).round();
+
+  final int protein, carbs, fat;
+}
+
 class DayLog {
   DayLog.fromJson(Map<String, dynamic> j)
       : target = (j['target'] as num?)?.round(),
+        macros = j['macro_targets'] == null ? null : MacroTargets.fromJson((j['macro_targets'] as Map).cast<String, dynamic>()),
         totals = Nutrients.fromJson(j['totals'] as Map<String, dynamic>),
         entries = [for (final e in (j['entries'] as List)) MealEntry.fromJson(e as Map<String, dynamic>)];
 
   final int? target;
+  final MacroTargets? macros;
   final Nutrients totals;
   final List<MealEntry> entries;
 }
@@ -517,7 +538,7 @@ class Api {
   }
 
   static final _rand = Random.secure();
-  static String _newId() {
+  static String newId() {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
     return List.generate(20, (_) => chars[_rand.nextInt(chars.length)]).join();
   }
@@ -746,7 +767,7 @@ class Api {
   Future<String> uploadImage(File file) => _run(() async {
         final data = await FlutterImageCompress.compressWithFile(file.path, minWidth: 1024, minHeight: 1024, quality: 70);
         if (data == null) throw ApiException('Upload a JPEG or PNG photo.');
-        final id = _newId();
+        final id = newId();
         await _write([
           ('food_image_files/$id', {'user_id': uid, 'data': data}, merge: false, serverTime: <String>[]),
           (
@@ -969,10 +990,12 @@ class Api {
     return r;
   }
 
-  /// UC-08: saves the meal; returns any alerts it raised (UC-11).
+  /// UC-08: saves the meal; returns any alerts it raised (UC-11). A retry sends
+  /// the same [entryId], so the backend never stores the meal twice.
   Future<List<HealthAlert>> logMeal(
-          {required FoodItem food, required double grams, required String mealType, required DateTime day, String? imageId}) async {
+          {required FoodItem food, required double grams, required String mealType, required DateTime day, required String entryId, String? imageId}) async {
     final r = await _be('POST', '/api/meals', json: {
+      'entry_id': entryId,
       'food_id': food.id,
       'portion_grams': grams.round(),
       'meal_type': mealType,
@@ -981,6 +1004,7 @@ class Api {
     }) as Map;
     final list = [for (final a in (r['alerts'] as List)) HealthAlert.fromJson((a as Map).cast<String, dynamic>())];
     unreadAlerts += list.length;
+    mealsSaved.value++;
     return list;
   }
 
@@ -1003,6 +1027,9 @@ class Api {
   }
 
   int unreadAlerts = 0;
+
+  /// Counts saved meals, so Home refreshes whichever screen saved one.
+  final mealsSaved = ValueNotifier<int>(0);
 
   /// UC-11: the user's alerts, newest first.
   Future<List<HealthAlert>> alerts() async {

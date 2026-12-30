@@ -122,11 +122,41 @@ Code check: `flutter analyze` no issues; unused "coming soon" widgets removed. T
 link on Home (not in the document) was removed on the user's decision; the app has no
 "coming soon" left.
 
+## Full check against the document (31 December 2026)
+Every chapter, table and figure was compared with the code. Built or corrected:
+
+| Document | What was missing | Now |
+|---|---|---|
+| FR-11, Figure 4.3 | Protein, carbs and fat had no daily target | Targets on Home and in the log: protein 15%, carbs 55%, fat 30% of the calorie target (see note) |
+| High Fidelity Prototype (Chapter 4) | Bottom bar had no Log | Home, Log, Scan, Insights, Profile. Diet coach moved to the top of Home |
+| FR-10, Figure 4.4 | No day arrows, no "Add food" | Both added; food can be logged without a photo |
+| FR-06, UC-07 1a | A dish without values was shown under the name of the model's second guess | It keeps its own name and says the values are not available |
+| FR-14, Figure 4.5 | Fat alert looked at one day only | Also says on how many of the last 7 days fat was too high |
+| UC-08 step 4, Figure 4.8 | Saving a meal updated alerts only | Recommendations are updated too |
+| FR-13, Figure 4.5 | No advice for the calories left today; sweets or drinks could be suggested as a meal | Suggests a dish with one roti that fits today's target; only real meals are suggested |
+| Reliability | A retry after a slow connection could log the meal twice; a failed alert check looked like a failed save | Same entry is stored once; the save is confirmed first |
+| Security | A meal could point to another user's photo | Refused |
+| Legal and Ethical Feasibility | Medical note was indirect | "It is not a substitute for professional medical advice" |
+| Portability (iOS) | Login was not kept on an iPhone | Code added in `AppDelegate.swift`; not compiled, that needs a Mac |
+
+Note: Figure 4.3 shows 75 g protein, 250 g carbs and 65 g fat at 2,000 kcal but gives no rule.
+The shares used follow the WHO/FAO population goals and give 75, 275 and 67 g.
+
+**Nutrition database: 56 items, 43 of 48 dishes.** Jalebi is from the Food Composition Table for
+Pakistan (row 190, document reference [23]); gulab jamun from the UK CoFID 2021 dataset (retail),
+read on patient.info. Neither gives a serving weight, so the portion shown is 100 g. Still without
+trustworthy values: pani puri, papdi chaat, rasgulla, kulfi, falooda.
+
+**Checks run:** backend 11 of 11 and app 30 of 30 tests pass; `flutter analyze` has no issues. The full flow
+(photo, AI model, item, log, retry, alerts, coach) was run on a local Firestore emulator.
+Not tested on a phone.
+
 ## Still to do
-1. Test the whole app on a phone with the new model: photo, recognition, correction,
-   log, graphs, coach, alerts (FR-05 to FR-15), and the screens after log in on a small phone.
-2. Nutrition values for the 7 dishes that have none (list above), from real sources only.
-3. Own photos of nihari, karahi and aloo gosht (300 to 500 each).
-4. Integration and user testing (Table 3.16), and deployment (backend on Render).
-5. Better accuracy (80 to 85% on all dishes, 90%+ on 48) needs fine-tuning on a GPU, for example
-   Google Colab. Colab is not in the document, so ask the user first.
+1. Test the whole app on a phone (FR-01 to FR-15), then integration and user testing (Table 3.16).
+2. Deployment (Render): HTTPS, and login, profile and photos through the backend. Today the app
+   talks to Firebase directly for these; the document wants everything through the backend.
+3. iPhone: a Mac to build it and an iOS app in Firebase (`GoogleService-Info.plist`).
+4. Final report chapters: implementation, testing, conclusion.
+5. Values for the 5 dishes above, and own photos of nihari, karahi and aloo gosht (300 to 500 each).
+6. Better accuracy (90%+) needs fine-tuning on a GPU, for example Google Colab. Colab is not in the
+   document, so ask the user first.
