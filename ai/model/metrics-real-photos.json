@@ -1,0 +1,17 @@
+{
+  "nihari": {
+    "photos": 21,
+    "correct": 10,
+    "in_top3": 16
+  },
+  "karahi": {
+    "photos": 13,
+    "correct": 3,
+    "in_top3": 4
+  },
+  "aloo_gosht": {
+    "photos": 4,
+    "correct": 1,
+    "in_top3": 3
+  }
+}

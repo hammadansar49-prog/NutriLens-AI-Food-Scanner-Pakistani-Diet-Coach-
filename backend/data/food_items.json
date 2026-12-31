@@ -614,5 +614,49 @@
     "carbs_per_100g": 43,
     "fat_per_100g": 13,
     "source": "UK Composition of Foods Integrated Dataset 2021 (McCance and Widdowson), Gulab jamen/jambu, retail (read on patient.info); portion: 100 g, the reference amount of the table, as no serving weight is given"
+  },
+  {
+    "food_id": "pk-gol-gappa",
+    "name": "Pani Puri (Gol Gappa)",
+    "category": "Snacks",
+    "standard_portion_g": 100,
+    "calories_per_100g": 132,
+    "protein_per_100g": 3.6,
+    "carbs_per_100g": 23,
+    "fat_per_100g": 3.5,
+    "source": "Developing a Machine Learning-Based System for Nutrient Profiling of Pakistani Cuisine, Nutrients 2026, 18, 3173 (PMC13667061), supplementary nutrition table, Gol Gappy; portion: 100 g, the reference amount of the table, as no serving weight is given"
+  },
+  {
+    "food_id": "pk-falooda",
+    "name": "Falooda",
+    "category": "Sweets",
+    "standard_portion_g": 100,
+    "calories_per_100g": 185,
+    "protein_per_100g": 3,
+    "carbs_per_100g": 30,
+    "fat_per_100g": 6,
+    "source": "Developing a Machine Learning-Based System for Nutrient Profiling of Pakistani Cuisine, Nutrients 2026, 18, 3173 (PMC13667061), supplementary nutrition table, Falooda; portion: 100 g, the reference amount of the table, as no serving weight is given"
+  },
+  {
+    "food_id": "pk-kulfi",
+    "name": "Kulfi",
+    "category": "Sweets",
+    "standard_portion_g": 100,
+    "calories_per_100g": 253,
+    "protein_per_100g": 6,
+    "carbs_per_100g": 26,
+    "fat_per_100g": 14,
+    "source": "Developing a Machine Learning-Based System for Nutrient Profiling of Pakistani Cuisine, Nutrients 2026, 18, 3173 (PMC13667061), supplementary nutrition table, Kulfi; portion: 100 g, the reference amount of the table, as no serving weight is given"
+  },
+  {
+    "food_id": "label-rasgulla",
+    "name": "Rasgulla",
+    "category": "Sweets",
+    "standard_portion_g": 100,
+    "calories_per_100g": 242,
+    "protein_per_100g": 6,
+    "carbs_per_100g": 50,
+    "fat_per_100g": 2,
+    "source": "Product label, Haldiram's Rasgulla (Open Food Facts 8904063210029); portion: 100 g, the reference amount of the label"
   }
 ]

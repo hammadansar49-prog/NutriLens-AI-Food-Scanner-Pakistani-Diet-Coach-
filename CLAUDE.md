@@ -25,7 +25,7 @@
 - Planned, do not build at this stage: CNN training, portion estimation and nutrition analysis, recommendation engine and alerts, insights, testing and deployment
 
 ## AI model status (read first)
-- `docs/ai-model-progress.md` records the AI work of 2026-12-18 and 19: datasets (253,027 photos downloaded), the MobileNetV2 vs EfficientNetB0 comparison, and the final model (EfficientNetB0, 48 dishes, 100,139 photos, 88.2% test accuracy) with what is still to do
+- `docs/ai-model-progress.md` records the AI work of 2026-12-18, 19 and 31: datasets (253,027 photos downloaded), the MobileNetV2 vs EfficientNetB0 comparison, and the final model (EfficientNetB0, 50 dishes, 100,901 photos, 87.6% test accuracy) with what is still to do
 - Datasets, features and `.keras` models are on the laptop only, not in git
 
 ## Reference points

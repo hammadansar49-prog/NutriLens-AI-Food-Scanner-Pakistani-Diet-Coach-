@@ -73,6 +73,7 @@ def labels():
     out += [l for l in ours if l not in out]
     if KHANA.is_dir():  # appended last, so the earlier label numbers stay the same
         out += sorted({khana_label(d.name) for d in KHANA.iterdir() if d.is_dir()} - set(out))
+    out += [l for l in ("karahi", "aloo_gosht") if l not in out]  # extra_dishes.py
     return names, out
 
 
@@ -80,7 +81,8 @@ def own_photos(all_labels):
     """Our photos, split 80/10/10 per class with a fixed seed."""
     rng = random.Random(SEED)
     split = {"train": [], "val": [], "test": []}
-    for label in (l for l in all_labels if (DATA / "processed" / l).is_dir()):
+    # Our few nihari photos are among the check photos of extra_dishes.py, so they are not used here.
+    for label in (l for l in all_labels if l != "nihari" and (DATA / "processed" / l).is_dir()):
         files = sorted((DATA / "processed" / label).glob("*.jpg"))
         rng.shuffle(files)
         n = len(files)

@@ -17,6 +17,8 @@ export const LABEL_FOODS = {
   naan: ['fdc-2707613'],
   paratha: ['pk-fct-20'],
   nihari: ['pk-nihari'],
+  karahi: ['pk-chicken-karahi', 'pk-mutton-karahi'],
+  aloo_gosht: ['pk-aloo-gosht'],
   kofta: ['pk-kofta'],
   fish_curry: ['pk-fish-curry'],
   chana_masala: ['pk-chana'],
@@ -55,8 +57,12 @@ export const LABEL_FOODS = {
   dal_khichdi: ['fdc-2707432', 'pk-daal'],
   rajma_chawal: ['pk-lobia', 'pk-plain-rice'],
   chole_bhature: ['pk-chana', 'fdc-2707714'],
-  // No item in the database yet (UC-07, 1a): pani puri, papdi chaat, rasgulla, kulfi,
-  // falooda. No trustworthy per-100 g values were found, so none are shown.
+  pani_puri: ['pk-gol-gappa'],
+  rasgulla: ['label-rasgulla'],
+  kulfi: ['pk-kulfi'],
+  falooda: ['pk-falooda'],
+  // No item in the database yet (UC-07, 1a): papdi chaat. No trustworthy per-100 g
+  // values were found, so none are shown.
 };
 // Below this confidence the result screen asks the user to check the item
 // (UC-05, 5a: "the confidence is low"). The document gives no number.
@@ -64,7 +70,8 @@ const LOW_CONFIDENCE = 0.6;
 // Items without meat, for vegetarian users' suggestions.
 const VEGETARIAN = new Set(['fdc-2708985', 'pk-fct-19', 'fdc-2707613', 'pk-fct-20', 'pk-daal', 'pk-chana', 'pk-chana-daal', 'pk-mash-daal', 'pk-lobia', 'pk-plain-rice', 'pk-vegetable-rice', 'pk-baingan',
   'fdc-2709631', 'fdc-2707714', 'fdc-2708952', 'fdc-2708730', 'fdc-2710066', 'fdc-2709456', 'fdc-2705685', 'fdc-2705686', 'fdc-2710351',
-  'fdc-2710506', 'fdc-2705393', 'fdc-2705801', 'fdc-2708700', 'fdc-2705629', 'fdc-2708062', 'fdc-2707866', 'fdc-2710067', 'fdc-2709947', 'fdc-2707432', 'indb-asc149', 'indb-asc295', 'pk-fct-190', 'cofid-gulab-jamun']);
+  'fdc-2710506', 'fdc-2705393', 'fdc-2705801', 'fdc-2708700', 'fdc-2705629', 'fdc-2708062', 'fdc-2707866', 'fdc-2710067', 'fdc-2709947', 'fdc-2707432', 'indb-asc149', 'indb-asc295', 'pk-fct-190', 'cofid-gulab-jamun',
+  'pk-gol-gappa', 'label-rasgulla', 'pk-kulfi', 'pk-falooda']);
 // WHO healthy diet fact sheet (document reference [1]): total fat under 30% of
 // energy intake, salt under 5 g a day, at least 400 g of fruit and vegetables.
 const WHO_FAT_SHARE = 0.3;

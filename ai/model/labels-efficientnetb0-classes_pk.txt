@@ -46,3 +46,5 @@ spring_rolls
 ice_cream
 donuts
 chocolate_cake
+karahi
+aloo_gosht

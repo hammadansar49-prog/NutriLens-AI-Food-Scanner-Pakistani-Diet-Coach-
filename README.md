@@ -18,7 +18,7 @@ This is a Final Year Project. The `main` branch holds the **40%** stage. This br
 | 1. Snap | 2. Recognise | 3. Measure | 4. Guide |
 |---|---|---|---|
 | Take or upload a photo of the meal | A CNN model identifies the Pakistani dish | Portion size, calories, protein, carbs and fat | Insights, diet tips and health alerts |
-| ✅ Working | ✅ Working (88.2% accuracy, 48 dishes) | ✅ Working (56 food items) | ✅ Working |
+| ✅ Working | ✅ Working (87.6% accuracy, 50 dishes) | ✅ Working (60 food items) | ✅ Working |
 
 ## Progress
 
@@ -28,9 +28,9 @@ This is a Final Year Project. The `main` branch holds the **40%** stage. This br
 | Development environment (Flutter, Node.js, Python, Firebase) | ✅ Done |
 | Mobile app: authentication, health profile, camera | ✅ Working |
 | Backend API and database schema | ✅ Working |
-| Food image dataset (100,139 photos, 48 dishes) | ✅ Done |
-| CNN training and evaluation (EfficientNetB0, 88.2% test accuracy) | ✅ Done |
-| Localized nutrition database (56 food items, 43 of 48 dishes covered) | 🟡 5 dishes still without values |
+| Food image dataset (about 1 lakh photos, 50 dishes) | ✅ Done |
+| CNN training and evaluation (EfficientNetB0, 87.6% test accuracy) | ✅ Done |
+| Localized nutrition database (60 food items, 49 of 50 dishes covered) | 🟡 Papdi chaat still without values |
 | Portion and nutrition analysis, daily log, insights | ✅ Working |
 | Recommendations and health alerts | ✅ Working |
 | Automated tests (backend 11, app 30) | ✅ Passing |
@@ -41,14 +41,16 @@ This is a Final Year Project. The `main` branch holds the **40%** stage. This br
 | | |
 |---|---|
 | Model | EfficientNetB0, transfer learning (ImageNet base frozen, trained classifier head) |
-| Photos | 100,139 (train 78,087, validation 9,551, test 12,501) |
-| Dishes | 48 eaten in Pakistan ([list](ai/classes_pk.txt)) |
-| **Test accuracy** | **88.2%** (top-3: 96.3%) |
+| Photos | 100,901 (train 78,752, validation 9,599, test 12,550) |
+| Dishes | 50 eaten in Pakistan ([list](ai/classes_pk.txt)) |
+| **Test accuracy** | **87.6%** (top-3: 96.1%) |
 | Speed | about 0.09 s per photo on a laptop CPU |
 
-Photos come from [Food121-224](https://huggingface.co/datasets/ItsNotRohit/Food121-224) (MIT), [Khana](https://khana.omkar.xyz) (research and education use) and our own photos. MobileNetV2 was also trained on the same data: EfficientNetB0 was 8.8 points more accurate, so it was chosen.
+Photos come from [Food121-224](https://huggingface.co/datasets/ItsNotRohit/Food121-224) (MIT), [Khana](https://khana.omkar.xyz) (research and education use), [SmartFoodAnalyzer](https://www.kaggle.com/datasets/alishba7800/smf-dataset) (academic use), Wikimedia Commons ([credits](dataset/commons_credits.csv)) and our own photos. MobileNetV2 was also trained on the same data: EfficientNetB0 was 8.8 points more accurate, so it was chosen.
 
-Some results: biryani 90%, naan 90%, paratha 88%, seekh kebab 88%, chicken curry 86%, samosa 86%, roti 84%, daal 74%. Nihari is not recognised yet: no public dataset has it.
+Some results: naan 88%, paratha 88%, seekh kebab 88%, biryani 86%, samosa 84%, roti 81%, chicken curry 80%, daal 78%.
+
+Nihari, karahi and aloo gosht are new and still weak on photos from other sources: the first answer was right for 14 of 38 unseen Wikimedia photos, and the dish was in the top 3 for 23 of 38. More real photos of them are needed.
 
 The full story (datasets, comparison, per-dish accuracy, what is left) is in [docs/ai-model-progress.md](docs/ai-model-progress.md). The photos and the trained model (`ai/model/nutrilens.keras`) are too large for GitHub and are kept outside the repository.
 

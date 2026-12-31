@@ -71,7 +71,7 @@ test('TC-U09 FR-14: high fat means more than 30% of a real day of eating', () =>
 });
 
 test('TC-U10 FR-06: a dish without an item is never shown as the second guess', () => {
-  const top = [{ label: 'kulfi', confidence: 0.9 }, { label: 'samosa', confidence: 0.05 }];
+  const top = [{ label: 'papdi_chaat', confidence: 0.9 }, { label: 'samosa', confidence: 0.05 }];
   const r = matchFoods(top, foods);
   assert.equal(r.food, null);
   assert.deepEqual(r.suggestions.map((f) => f.name), ['Samosa']);

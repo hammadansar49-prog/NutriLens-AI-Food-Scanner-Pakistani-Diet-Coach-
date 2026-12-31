@@ -1,48 +1,48 @@
 {
   "model": "efficientnetb0 transfer learning (frozen ImageNet base, trained classifier head)",
   "dataset": "Food121-224 (Hugging Face, MIT) + Khana (research and education use) + own Pakistani photos",
-  "classes": 48,
-  "train_images": 78087,
-  "val_images": 9551,
-  "test_images": 12501,
-  "val_accuracy": 0.894,
-  "test_accuracy": 0.882,
-  "test_top3_accuracy": 0.963,
+  "classes": 50,
+  "train_images": 78714,
+  "val_images": 9599,
+  "test_images": 12550,
+  "val_accuracy": 0.884,
+  "test_accuracy": 0.874,
+  "test_top3_accuracy": 0.961,
   "per_class": {
     "biryani": {
       "photos_train": 6084,
       "photos_test": 869,
-      "accuracy": 0.901
+      "accuracy": 0.875
     },
     "roti": {
       "photos_train": 2528,
       "photos_test": 425,
-      "accuracy": 0.84
+      "accuracy": 0.821
     },
     "naan": {
       "photos_train": 5352,
       "photos_test": 777,
-      "accuracy": 0.898
+      "accuracy": 0.887
     },
     "paratha": {
       "photos_train": 2561,
       "photos_test": 320,
-      "accuracy": 0.881
+      "accuracy": 0.878
     },
     "daal": {
       "photos_train": 768,
       "photos_test": 204,
-      "accuracy": 0.735
+      "accuracy": 0.799
     },
     "nihari": {
-      "photos_train": 5,
-      "photos_test": 1,
-      "accuracy": 0.0
+      "photos_train": 176,
+      "photos_test": 16,
+      "accuracy": 0.875
     },
     "chicken_curry": {
       "photos_train": 709,
       "photos_test": 200,
-      "accuracy": 0.86
+      "accuracy": 0.805
     },
     "kofta": {
       "photos_train": 709,
@@ -52,27 +52,27 @@
     "chana_masala": {
       "photos_train": 2299,
       "photos_test": 287,
-      "accuracy": 0.794
+      "accuracy": 0.836
     },
     "anda_curry": {
       "photos_train": 2600,
       "photos_test": 324,
-      "accuracy": 0.827
+      "accuracy": 0.806
     },
     "fish_curry": {
       "photos_train": 1243,
       "photos_test": 155,
-      "accuracy": 0.832
+      "accuracy": 0.781
     },
     "seekh_kebab": {
       "photos_train": 3462,
       "photos_test": 432,
-      "accuracy": 0.882
+      "accuracy": 0.891
     },
     "palak_paneer": {
       "photos_train": 2709,
       "photos_test": 338,
-      "accuracy": 0.959
+      "accuracy": 0.92
     },
     "aloo_gobi": {
       "photos_train": 807,
@@ -82,72 +82,72 @@
     "aloo_mutter": {
       "photos_train": 280,
       "photos_test": 35,
-      "accuracy": 0.571
+      "accuracy": 0.629
     },
     "bhindi_masala": {
       "photos_train": 480,
       "photos_test": 59,
-      "accuracy": 0.898
+      "accuracy": 0.814
     },
     "rajma_chawal": {
       "photos_train": 573,
       "photos_test": 71,
-      "accuracy": 0.845
+      "accuracy": 0.831
     },
     "dal_khichdi": {
       "photos_train": 1002,
       "photos_test": 125,
-      "accuracy": 0.928
+      "accuracy": 0.904
     },
     "chole_bhature": {
       "photos_train": 1667,
       "photos_test": 318,
-      "accuracy": 0.94
+      "accuracy": 0.928
     },
     "puri_bhaji": {
       "photos_train": 450,
       "photos_test": 56,
-      "accuracy": 0.946
+      "accuracy": 0.911
     },
     "fried_rice": {
       "photos_train": 738,
       "photos_test": 200,
-      "accuracy": 0.82
+      "accuracy": 0.79
     },
     "samosa": {
       "photos_train": 3955,
       "photos_test": 605,
-      "accuracy": 0.855
+      "accuracy": 0.825
     },
     "pakoda": {
       "photos_train": 945,
       "photos_test": 229,
-      "accuracy": 0.817
+      "accuracy": 0.803
     },
     "pani_puri": {
       "photos_train": 1343,
       "photos_test": 278,
-      "accuracy": 0.921
+      "accuracy": 0.924
     },
     "papdi_chaat": {
       "photos_train": 801,
       "photos_test": 99,
-      "accuracy": 0.798
+      "accuracy": 0.879
     },
     "kathi_rolls": {
       "photos_train": 705,
       "photos_test": 200,
-      "accuracy": 0.91
+      "accuracy": 0.935
     },
     "chicken_wings": {
       "photos_train": 2740,
       "photos_test": 454,
-      "accuracy": 0.85
+      "accuracy": 0.859
     },
     "french_fries": {
       "photos_train": 733,
       "photos_test": 200,
-      "accuracy": 0.87
+      "accuracy": 0.895
     },
     "jalebi": {
       "photos_train": 1485,
@@ -162,92 +162,102 @@
     "kheer": {
       "photos_train": 536,
       "photos_test": 67,
-      "accuracy": 0.791
+      "accuracy": 0.761
     },
     "gajar_ka_halwa": {
       "photos_train": 287,
       "photos_test": 35,
-      "accuracy": 0.829
+      "accuracy": 0.8
     },
     "rasgulla": {
       "photos_train": 921,
       "photos_test": 115,
-      "accuracy": 0.974
+      "accuracy": 0.983
     },
     "kulfi": {
       "photos_train": 3152,
       "photos_test": 503,
-      "accuracy": 0.815
+      "accuracy": 0.793
     },
     "falooda": {
       "photos_train": 1987,
       "photos_test": 248,
-      "accuracy": 0.988
+      "accuracy": 0.98
     },
     "phirni": {
       "photos_train": 283,
       "photos_test": 35,
-      "accuracy": 0.6
+      "accuracy": 0.657
     },
     "besan_laddu": {
       "photos_train": 387,
       "photos_test": 48,
-      "accuracy": 0.979
+      "accuracy": 0.896
     },
     "chai": {
       "photos_train": 713,
       "photos_test": 200,
-      "accuracy": 0.915
+      "accuracy": 0.885
     },
     "chaas": {
       "photos_train": 801,
       "photos_test": 99,
-      "accuracy": 0.899
+      "accuracy": 0.919
     },
     "omelette": {
       "photos_train": 700,
       "photos_test": 200,
-      "accuracy": 0.845
+      "accuracy": 0.85
     },
     "pizza": {
       "photos_train": 7342,
       "photos_test": 1028,
-      "accuracy": 0.928
+      "accuracy": 0.92
     },
     "hamburger": {
       "photos_train": 718,
       "photos_test": 200,
-      "accuracy": 0.835
+      "accuracy": 0.82
     },
     "club_sandwich": {
       "photos_train": 722,
       "photos_test": 200,
-      "accuracy": 0.845
+      "accuracy": 0.885
     },
     "grilled_sandwich": {
       "photos_train": 4565,
       "photos_test": 570,
-      "accuracy": 0.954
+      "accuracy": 0.949
     },
     "spring_rolls": {
       "photos_train": 720,
       "photos_test": 200,
-      "accuracy": 0.79
+      "accuracy": 0.82
     },
     "ice_cream": {
       "photos_train": 718,
       "photos_test": 200,
-      "accuracy": 0.825
+      "accuracy": 0.81
     },
     "donuts": {
       "photos_train": 715,
       "photos_test": 200,
-      "accuracy": 0.84
+      "accuracy": 0.82
     },
     "chocolate_cake": {
       "photos_train": 717,
       "photos_test": 200,
-      "accuracy": 0.935
+      "accuracy": 0.93
+    },
+    "karahi": {
+      "photos_train": 352,
+      "photos_test": 32,
+      "accuracy": 0.781
+    },
+    "aloo_gosht": {
+      "photos_train": 104,
+      "photos_test": 2,
+      "accuracy": 0.5
     }
   }
 }

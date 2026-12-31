@@ -16,7 +16,7 @@ The panel did not accept the earlier dataset of about 250 photos and asked for a
 | Own photos | 209 | 6 | Our own, credits in `dataset/photo_credits.csv` | `dataset/processed/` |
 | **Total** | **253,027** | **180** | | |
 
-No public dataset has nihari, karahi or aloo gosht.
+Neither dataset has nihari, karahi or aloo gosht; they were added on 31 December (see the end of "Results").
 
 ## Laptop
 Intel i7-7500U, 8 GB RAM, no GPU. So the ImageNet base is frozen: each photo goes through
@@ -32,7 +32,28 @@ Speed: MobileNetV2 about 48 photos/s, EfficientNetB0 about 32 photos/s.
 | Comparison | MobileNetV2 | 123 | 121,209 | 59.3% | 76.9% |
 | Comparison | EfficientNetB0 | 123 | 121,209 | **68.1%** | **83.5%** |
 | All dishes | EfficientNetB0 | 180 | 253,027 | 70.6% | 85.7% |
-| **Final (in the app)** | **EfficientNetB0** | **48** | **100,139** | **88.2%** | **96.3%** |
+| 48 dishes (19 December) | EfficientNetB0 | 48 | 100,139 | 88.2% | 96.3% |
+| **Final (in the app)** | **EfficientNetB0** | **50** | **100,901** | **87.6%** | **96.1%** |
+
+**Nihari, karahi and aloo gosht (31 December 2026).** Script: `ai/extra_dishes.py`.
+- Training photos: SmartFoodAnalyzer dataset, Kaggle `alishba7800/smf-dataset` (Nutrients 2026, 18, 3173).
+  871 files, but most are turned or blurred copies: about 97 different nihari photos, 218 karahi and only
+  12 aloo gosht. Copies are grouped and a group is never split between training and test. The dataset
+  states no licence; the paper says it is public and used for academic research.
+- Check photos: 38 openly licensed Wikimedia Commons photos (`dataset/commons_credits.csv`).
+
+| 38 real photos the model had not seen | First answer right | In the top 3 |
+|---|---|---|
+| Model of 19 December | 1 | 3 |
+| With the Kaggle photos only | 5 | 11 |
+| **Final method** (nihari 10 of 21, karahi 3 of 13, aloo gosht 1 of 4) | **14 (37%)** | **23 (61%)** |
+
+The last row trains on two thirds of these photos and tests on the other third, three times. The app's
+model is trained on all 38, so they cannot be used to test it again. The test figures for nihari 81%,
+karahi 91% (32 photos) and aloo gosht 100% (2 photos) come from the Kaggle set itself and are too
+good: **quote the 37%.**
+The price: biryani went from 90% to 86%, roti from 84% to 81%. The earlier model is kept on the laptop in
+`ai/model/before_dec31/`.
 
 **MobileNetV2 vs EfficientNetB0:** on the same data, EfficientNetB0 was 8.8 points more
 accurate, while MobileNetV2 was about 1.5 times faster. EfficientNetB0 was chosen.
@@ -41,11 +62,13 @@ accurate, while MobileNetV2 was about 1.5 times faster. EfficientNetB0 was chose
 needed, and with fewer dishes the model has fewer look-alikes to confuse. Accuracy went
 from 70.6% to 88.2%, and the photo count stays above 1 lakh.
 
-Final run: train 78,087, validation 9,551, test 12,501 (photos the model never saw).
+Run of 19 December: train 78,087, validation 9,551, test 12,501 (photos the model never saw).
 Head: dropout, dense 1024 ReLU, dropout, softmax, label smoothing 0.1, class weights.
 Validation accuracy 89.4%.
 
-## Final model, accuracy per dish (test photos)
+## Accuracy per dish, 48-dish model of 19 December (test photos)
+For the 50-dish model in the app see `ai/model/metrics.json`.
+
 - **90% and above:** falooda 99%, besan laddu 98%, rasgulla 97%, jalebi 97%, palak paneer 96%,
   gulab jamun 96%, grilled sandwich 95%, puri bhaji 95%, chole bhature 94%, chocolate cake 94%,
   kofta 93%, pizza 93%, dal khichdi 93%, pani puri 92%, chai 92%, kathi rolls 91%, biryani 90%
@@ -56,16 +79,16 @@ Validation accuracy 89.4%.
 - **70 to 80%:** papdi chaat 80%, chana masala 79%, kheer 79%, spring rolls 79%, aloo gobi 76%, daal 74%
 - **Weak:** phirni 60%, aloo mutter 57%, nihari 0% (only 7 photos)
 
-The full list (photos and accuracy per dish) is in `ai/model/metrics.json`;
-the 48 dishes are in `ai/classes_pk.txt`.
+The 50 dishes are in `ai/classes_pk.txt`.
 
 ## Files
 | File | What it is | In git |
 |---|---|---|
 | `ai/train_large.py` | Feature extraction and training (`features <model>`, `train <model> [classes_pk.txt]`) | Yes |
-| `ai/classes_pk.txt` | The 48 dishes | Yes |
+| `ai/extra_dishes.py` | Adds nihari, karahi and aloo gosht, builds the final model | Yes |
+| `ai/classes_pk.txt` | The 50 dishes | Yes |
 | `ai/model/metrics.json`, `ai/model/labels.txt` | Results and labels of the app's model | Yes |
-| `ai/model/nutrilens.keras` (35 MB) | The app's model (copy of `nutrilens-efficientnetb0-classes_pk.keras`) | **No: laptop only, keep a backup** |
+| `ai/model/nutrilens.keras` (35 MB) | The app's model (made by `extra_dishes.py finish`) | **No: laptop only, keep a backup** |
 | `ai/model/nutrilens-old-mobilenetv2-6class.keras` | The earlier 6-dish model | No |
 | `ai/features/` | Saved features (MobileNetV2: Food121 complete, Khana partly) | No |
 | `backend/src/meals.js` | Links model labels to food items | Yes |
@@ -142,10 +165,12 @@ Every chapter, table and figure was compared with the code. Built or corrected:
 Note: Figure 4.3 shows 75 g protein, 250 g carbs and 65 g fat at 2,000 kcal but gives no rule.
 The shares used follow the WHO/FAO population goals and give 75, 275 and 67 g.
 
-**Nutrition database: 56 items, 43 of 48 dishes.** Jalebi is from the Food Composition Table for
+**Nutrition database: 60 items, 49 of 50 dishes.** Jalebi is from the Food Composition Table for
 Pakistan (row 190, document reference [23]); gulab jamun from the UK CoFID 2021 dataset (retail),
-read on patient.info. Neither gives a serving weight, so the portion shown is 100 g. Still without
-trustworthy values: pani puri, papdi chaat, rasgulla, kulfi, falooda.
+read on patient.info. Neither gives a serving weight, so the portion shown is 100 g. Added later
+the same day, also with a 100 g portion: pani puri, falooda and kulfi from the nutrition table of the peer-reviewed
+paper Nutrients 2026, 18, 3173 (supplement), and rasgulla from the Haldiram's product label. Still without
+trustworthy values: papdi chaat (only packet snacks were found).
 
 **Checks run:** backend 11 of 11 and app 30 of 30 tests pass; `flutter analyze` has no issues. The full flow
 (photo, AI model, item, log, retry, alerts, coach) was run on a local Firestore emulator.
@@ -157,6 +182,6 @@ Not tested on a phone.
    talks to Firebase directly for these; the document wants everything through the backend.
 3. iPhone: a Mac to build it and an iOS app in Firebase (`GoogleService-Info.plist`).
 4. Final report chapters: implementation, testing, conclusion.
-5. Values for the 5 dishes above, and own photos of nihari, karahi and aloo gosht (300 to 500 each).
+5. A value for papdi chaat, and own photos of nihari, karahi and aloo gosht (300 to 500 each).
 6. Better accuracy (90%+) needs fine-tuning on a GPU, for example Google Colab. Colab is not in the
    document, so ask the user first.
